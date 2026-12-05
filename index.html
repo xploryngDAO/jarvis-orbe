@@ -8072,9 +8072,24 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
   /* grafo: tela cheia, sem enfeite */
   body.mobile-enxuto[data-vista="grafo"] .nucleo-coluna { display: none; }
   body.mobile-enxuto[data-vista="grafo"] .dock { display: none; }
-  body.mobile-enxuto[data-vista="grafo"] .trilha { display: flex; }
+  body.mobile-enxuto[data-vista="grafo"] .trilha {
+    display: flex; flex-direction: row; align-items: center; gap: 6px;
+    position: fixed; left: 8px; right: 8px; top: auto; bottom: 10px;
+    width: auto; height: auto; padding: 6px;
+    overflow-x: auto; overscroll-behavior-x: contain;
+    border: 0; background: none; backdrop-filter: none;
+    scrollbar-width: none;
+  }
+  body.mobile-enxuto[data-vista="grafo"] .trilha::-webkit-scrollbar { display: none; }
+  body.mobile-enxuto[data-vista="grafo"] .trilha-item {
+    flex: none; width: auto; min-height: 40px; padding: 0 14px; gap: 8px;
+    border: 1px solid var(--hair); border-radius: 999px;
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+  }
+  body.mobile-enxuto[data-vista="grafo"] .trilha-item span { max-width: none; opacity: 1; font-size: 12px; }
+  body.mobile-enxuto[data-vista="grafo"] .trilha::before { display: none; }
   body.mobile-enxuto .vista-alternar {
-    position: fixed; right: 12px; top: 10px; z-index: 30;
+    position: fixed; right: 12px; top: 10px; z-index: 30; height: 40px;
     appearance: none; border: 1px solid var(--hair); background: color-mix(in srgb, var(--paper) 92%, transparent);
     color: var(--ink-2); font: inherit; font-size: 12px; letter-spacing: 0.06em;
     padding: 8px 14px; border-radius: 999px; cursor: pointer;
@@ -8145,6 +8160,22 @@ body.ui-mesa .hist-parcial {
   margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-2);
   border-left: 2px solid color-mix(in srgb, var(--acento-vivo) 45%, transparent);
   padding-left: 10px;
+}
+
+/* ---- celular: superfícies não podem vazar nem cobrir o campo ---- */
+@media (max-width: 860px) {
+  body.mobile-enxuto #gaveta,
+  body.mobile-enxuto #painel {
+    left: 10px; right: 10px; width: auto; top: 64px; bottom: 12px;
+    max-height: none; border-radius: 14px;
+  }
+  body.mobile-enxuto[data-vista="grafo"] #gaveta,
+  body.mobile-enxuto[data-vista="grafo"] #painel { bottom: 66px; }
+  body.mobile-enxuto .ajustes {
+    left: 8px; right: 8px; width: auto; top: auto; bottom: 76px;
+    max-height: 72vh; overflow-y: auto; border-radius: 14px;
+  }
+  body.mobile-enxuto .ajustes-lista { max-height: none; }
 }
 @media (max-width: 860px) {
   /* no celular a mesa vira o modo colunas já otimizado */
@@ -8372,7 +8403,10 @@ body.ui-mesa .hist-parcial {
       if (!layoutAtivo()) return 0;
       // retrato: a câmera recua para o grafo caber na largura do celular
       var aspecto = window.innerWidth / Math.max(1, window.innerHeight);
-      return aspecto < 1 ? 1.9 + (1 - aspecto) * 5 : 1.9;
+      // na vista de grafo do celular a cena precisa encher a largura; na de
+      // conversa ela nem é desenhada
+      var fator = document.body.getAttribute("data-vista") === "grafo" ? 6 : 5;
+      return aspecto < 1 ? 1.9 + (1 - aspecto) * fator : 1.9;
     }
   });
   Object.defineProperty(window, "orbeDesvioEscala", {
