@@ -124,7 +124,9 @@
     ultimaNarrada = "";
     window.orbeFalando = false;
     try { if (audioAtual) { audioAtual.pause(); audioAtual.currentTime = 0; } } catch (e) {}
+    try { if (audioEtapa) { audioEtapa.pause(); audioEtapa.currentTime = 0; } } catch (e) {}
     audioAtual = null;
+    audioEtapa = null;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
   }
 
@@ -157,6 +159,7 @@
 
   function falar(texto) {
     if (!texto) return;
+    texto = paraFalaTexto(texto);
     cortarVoz();
     vozEpoca++;
     var epoca = vozEpoca;
@@ -189,6 +192,32 @@
     try { return localStorage.getItem("orbe-narra") !== "0"; } catch (e) { return true; }
   }
 
+  // texto escrito vira fala: símbolo, moeda, número com milhar e pontuação
+  // tinham leitura errada no sintetizador
+  function paraFalaTexto(t) {
+    return String(t || "")
+      .replace(/`([^`]*)`/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/^[-*]\s+/gm, "")
+      .replace(/US\$\s*/g, "dólares ")
+      .replace(/R\$\s*/g, "reais ")
+      .replace(/€\s*/g, "euros ")
+      .replace(/(\d)\s?%/g, "$1 por cento")
+      .replace(/(\d)\.(\d{3})/g, "$1$2")
+      .replace(/\s*[·•|]\s*/g, ", ")
+      .replace(/\s*[—–]\s*/g, ", ")
+      .replace(/→/g, " para ")
+      .replace(/\s*\/\s*/g, " ou ")
+      .replace(/\b(\d+)\s?d\b/g, "$1 dias")
+      .replace(/\b(\d+)\s?h\b/g, "$1 horas")
+      .replace(/\b(\d+)\s?min\b/g, "$1 minutos")
+      .replace(/\s*([,;:])\s*/g, "$1 ")
+      .replace(/(\d), (\d)/g, "$1,$2")   // 184,73 é decimal, não pausa
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   // a etapa é escrita para ler, não para falar: tira caminho, hash, nome de
   // arquivo, métrica entre parênteses e o separador "·" que virava pausa
   function paraFala(texto) {
@@ -205,9 +234,35 @@
       .replace(/\s+/g, " ")
       .replace(/^[\s,;:.]+|[\s,;:.]+$/g, "")
       .trim();
+    t = paraFalaTexto(t);
     if (!t || t.split(/\s+/).length < 2) return "";
     if (t.length > 150) t = t.slice(0, 150).replace(/\s+\S*$/, "") + ".";
     return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  // uma faixa própria para a etapa falada, no mesmo motor e timbre da resposta
+  var audioEtapa = null;
+  function falarEtapa(frase) {
+    if (motorVoz() === "navegador") { dizerNarracao(frase); return; }
+    var epoca = vozEpoca;
+    var url = "/api/falar?texto=" + encodeURIComponent(frase.slice(0, 300)) +
+              "&motor=" + motorVoz() + "&v=" + velocidade() + "&voz=" + vozEscolhida();
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("sem voz");
+      return r.blob();
+    }).then(function (blob) {
+      if (epoca !== vozEpoca || vozDaResposta) return;
+      var a = new Audio(URL.createObjectURL(blob));
+      a.playbackRate = velocidade();
+      audioEtapa = a;
+      a.addEventListener("ended", function () {
+        var epocaAtual = vozEpoca;
+        if (epocaAtual !== epoca || vozDaResposta) { narraPendente = null; return; }
+        audioEtapa = null;
+        if (narraPendente) { var p = narraPendente; narraPendente = null; dizerNarracao(p); }
+      });
+      a.play().catch(function () { dizerNarracao(frase); });
+    }).catch(function () { dizerNarracao(frase); });
   }
 
   function narrarLinha(texto) {
@@ -221,11 +276,11 @@
     ultimaNarrada = frase;
     // falando agora: guarda só a mais nova. Fila comprida virava atraso e
     // a narração de etapas velhas continuava depois do trabalho pronto
-    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+    if (audioEtapa || (window.speechSynthesis && (window.speechSynthesis.speaking || window.speechSynthesis.pending))) {
       narraPendente = frase;
       return;
     }
-    dizerNarracao(frase);
+    falarEtapa(frase);
   }
 
   function dizerNarracao(frase) {
