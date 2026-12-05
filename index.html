@@ -6236,7 +6236,7 @@ window.HUB = {
         : "perguntar ao Jarvis — custo, rotinas, provedores…";
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, W < 760 ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth <= 860 ? 1.2 : (W < 760 ? 1.5 : 2)));
     // o buffer cobre a janela inteira quando há duas colunas: cada vista desenha
     // no seu retângulo, e o canvas não pode ser esticado para a coluna
     var visto = window.orbeTamanhoCanvas ? window.orbeTamanhoCanvas() : null;
@@ -7092,6 +7092,12 @@ window.HUB = {
       requestAnimationFrame(quadro);
       return;
     }
+    // celular na vista de conversa: a cena não aparece, então não se desenha
+    if (window.orbePausarCena && window.orbePausarCena()) {
+      relogio = agora;
+      requestAnimationFrame(quadro);
+      return;
+    }
     var dt = Math.min(agora - relogio, 48);
     relogio = agora;
     var k = dt / 16.667;
@@ -7940,6 +7946,76 @@ body.ui-mesa .hist-passos li:last-child { color: var(--acento-vivo); }
 body.ui-mesa .hist-vivo .hist::before { background: var(--acento-vivo); animation: vivo-pisca 1.4s ease-in-out infinite; }
 @keyframes vivo-pisca { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
+
+/* ============================================================
+   Celular enxuto: conversa em tela cheia, grafo sob demanda
+   ============================================================ */
+@media (max-width: 860px) {
+  body.mobile-enxuto .mesa-rail,
+  body.mobile-enxuto .mesa-lente,
+  body.mobile-enxuto .mesa-paleta,
+  body.mobile-enxuto .coluna-linha,
+  body.mobile-enxuto .ferramentas { display: none !important; }
+
+  body.mobile-enxuto { --col: 0px; }
+  body.mobile-enxuto .topo { left: 0; right: 0; padding: 8px 12px; }
+  body.mobile-enxuto .topo .marca span:not(.nucleo) { display: none; }
+  body.mobile-enxuto .trilha { display: none; }
+
+  /* conversa: ocupa tudo, sem vidro */
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-coluna {
+    display: flex; flex-direction: column; left: 0; right: 0; top: 48px; bottom: 0;
+    width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none;
+  }
+  /* na vista de conversa a thread é a tela, não uma folha escondida */
+  body.mobile-enxuto[data-vista="conversa"] .historico {
+    display: flex !important; position: static !important; inset: auto !important;
+    height: auto !important; max-height: none !important;
+    border: 0; border-radius: 0; background: none; box-shadow: none;
+    padding: 6px 16px 128px;
+  }
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-coluna::after { display: none; }
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-vista,
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-cabeca,
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-estado,
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-legenda,
+  body.mobile-enxuto[data-vista="conversa"] .historico-abrir,
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-rotulo { display: none !important; }
+  /* a thread é a tela: sem folga no topo e sem folha */
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-coluna { justify-content: flex-start; }
+  body.mobile-enxuto[data-vista="conversa"] .historico {
+    flex: 1 1 auto !important; margin: 0 !important; min-height: 0;
+    padding: 14px 16px 136px !important;
+  }
+  body.mobile-enxuto .modos { display: none; }
+  body.mobile-enxuto .hist-midia { max-width: 100%; }
+  body.mobile-enxuto[data-vista="conversa"] #cena,
+  body.mobile-enxuto[data-vista="conversa"] .rotulos,
+  body.mobile-enxuto[data-vista="conversa"] #guia { display: none; }
+  body.mobile-enxuto .historico { padding: 8px 16px 150px; gap: 20px; }
+  body.mobile-enxuto .nucleo-cabeca { padding: 6px 16px 2px; }
+  body.mobile-enxuto .nucleo-estado { padding: 0 16px 8px; }
+  body.mobile-enxuto .dock {
+    left: 12px !important; right: 12px !important; bottom: 10px; width: auto !important;
+    transform: none !important; max-width: none !important;
+  }
+  body.mobile-enxuto .etapas { left: 12px; right: 12px; bottom: 74px; width: auto; }
+
+  /* grafo: tela cheia, sem enfeite */
+  body.mobile-enxuto[data-vista="grafo"] .nucleo-coluna { display: none; }
+  body.mobile-enxuto[data-vista="grafo"] .dock { display: none; }
+  body.mobile-enxuto[data-vista="grafo"] .trilha { display: flex; }
+  body.mobile-enxuto .vista-alternar {
+    position: fixed; right: 12px; top: 10px; z-index: 30;
+    appearance: none; border: 1px solid var(--hair); background: color-mix(in srgb, var(--paper) 92%, transparent);
+    color: var(--ink-2); font: inherit; font-size: 12px; letter-spacing: 0.06em;
+    padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  }
+  body.mobile-enxuto .vista-alternar:active { transform: scale(0.97); }
+
+  /* nada de backdrop-filter no celular: é o que mais pesa */
+  body.mobile-enxuto * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
 @media (max-width: 860px) {
   /* no celular a mesa vira o modo colunas já otimizado */
   body.ui-mesa .mesa-rail, body.ui-mesa .mesa-lente, body.ui-mesa .mesa-paleta { display: none !important; }
@@ -8723,7 +8799,7 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
         marcado: false, mesh: null
       });
 
-      (no.dado.filhos || []).slice(0, 8).forEach(function (f, k) {
+      (no.dado.filhos || []).slice(0, window.innerWidth <= 860 ? 4 : 8).forEach(function (f, k) {
         var pai = nodosF[i];
         var idx = nodosF.length;
         nodosF.push({
@@ -9461,6 +9537,89 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
     desenharHistoricoAntes();
     if (document.body.classList.contains("ui-mesa")) desenharLentes();
   };
+
+
+  /* ============================================================
+     Celular — versão enxuta
+     A conversa ocupa a tela; o grafo existe por demanda. Na vista
+     de conversa a cena 3D nem é desenhada, e os filtros de vidro
+     saem: o que sobra é o que o aparelho aguenta sem esquentar.
+     ============================================================ */
+
+  var CHAVE_VISTA = "orbe-vista-mobile";
+  var botaoVista = document.createElement("button");
+  botaoVista.type = "button";
+  botaoVista.className = "vista-alternar";
+  botaoVista.textContent = "grafo";
+  document.body.appendChild(botaoVista);
+
+  function noCelular() {
+    return window.innerWidth <= 860;
+  }
+
+  function vistaMobile() {
+    return document.body.getAttribute("data-vista") === "conversa" ? "conversa" : "grafo";
+  }
+
+  function aplicarVista(nome, guardar) {
+    if (!noCelular()) {
+      document.body.removeAttribute("data-vista");
+      botaoVista.hidden = true;
+      return;
+    }
+    var v = nome === "grafo" ? "grafo" : "conversa";
+    document.body.setAttribute("data-vista", v);
+    // a folha antiga do histórico tem regras fixas; na vista de conversa a
+    // thread é a tela, então o estilo vai inline e com prioridade
+    var hist = document.querySelector(".historico");
+    if (hist) {
+      var fixo = v === "conversa";
+      [["display", "flex"], ["position", "static"], ["inset", "auto"],
+       ["height", "auto"], ["max-height", "none"], ["bottom", "auto"]].forEach(function (par) {
+        if (fixo) hist.style.setProperty(par[0], par[1], "important");
+        else hist.style.removeProperty(par[0]);
+      });
+    }
+    botaoVista.hidden = false;
+    botaoVista.textContent = v === "grafo" ? "conversa" : "grafo";
+    if (guardar !== false) {
+      try { localStorage.setItem(CHAVE_VISTA, v); } catch (e) {}
+    }
+    aplicarLargura();
+    // assíncrono: ajustar() escuta resize, e um disparo síncrono aqui virava laço
+    clearTimeout(aplicarVista._t);
+    aplicarVista._t = setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 16);
+  }
+
+  botaoVista.addEventListener("click", function () {
+    aplicarVista(vistaMobile() === "grafo" ? "conversa" : "grafo");
+  });
+
+  // a cena só pausa quando ela realmente não está à vista
+  window.orbePausarCena = function () {
+    if (!noCelular()) return false;
+    if (document.body.getAttribute("data-vista") === "grafo" && !document.body.classList.contains("layout-colunas")) return false;
+    if (document.body.getAttribute("data-vista") === "grafo") return false;
+    return true;
+  };
+
+  var emAjusteMobile = false;
+  function ajustarMobile() {
+    // ajustar dispara resize, e o resize chama ajustar: sem esta trava, laço
+    if (emAjusteMobile) return;
+    emAjusteMobile = true;
+    setTimeout(function () { emAjusteMobile = false; }, 0);
+    var celular = noCelular();
+    document.body.classList.toggle("mobile-enxuto", celular);
+    if (!celular) { document.body.removeAttribute("data-vista"); botaoVista.hidden = true; return; }
+    var salva = null;
+    try { salva = localStorage.getItem(CHAVE_VISTA); } catch (e) {}
+    if (!document.body.getAttribute("data-vista")) aplicarVista(salva || "conversa", false);
+    else aplicarVista(vistaMobile(), false);
+  }
+
+  window.addEventListener("resize", ajustarMobile);
+  ajustarMobile();
 
   var mesaParam = new URLSearchParams(location.search).get("ui");
   var mesaSalva = null;
