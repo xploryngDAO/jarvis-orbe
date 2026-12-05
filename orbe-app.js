@@ -97,6 +97,42 @@
     return (m === "nuvem" || m === "navegador") ? m : "local";
   }
 
+  // personalidade da fala: muda ritmo, respiro e tamanho da frase falada.
+  // não muda fato nem conteúdo: o texto é o mesmo, a cadência é outra.
+  var ESTILOS = {
+    jarvis:      { nome: "jarvis",      taxa: 0.97, frase: 26, pausa: 1.0 },
+    butler:      { nome: "butler",      taxa: 0.92, frase: 22, pausa: 1.25 },
+    executivo:   { nome: "executivo",   taxa: 1.05, frase: 32, pausa: 0.8 },
+    companheiro: { nome: "companheiro", taxa: 1.0,  frase: 24, pausa: 1.0 },
+    neutro:      { nome: "neutro",      taxa: 1.0,  frase: 32, pausa: 0.9 }
+  };
+  function estiloVoz() {
+    var e = "jarvis";
+    try { e = localStorage.getItem("orbe-voz-estilo") || "jarvis"; } catch (err) {}
+    return ESTILOS[e] ? e : "jarvis";
+  }
+  // frase longa cansa o ouvido e soa robótica: parte no ponto natural mais próximo
+  function respirar(t) {
+    var est = ESTILOS[estiloVoz()] || ESTILOS.jarvis;
+    var limite = est.frase;
+    return String(t || "").replace(/([.!?])\s+/g, "$1\u0001").split("\u0001").map(function (frase) {
+      var palavras = frase.split(/\s+/);
+      if (palavras.length <= limite) return frase;
+      var meio = Math.floor(palavras.length / 2);
+      var melhor = -1, dist = 99;
+      for (var i = Math.max(4, meio - 8); i < Math.min(palavras.length - 4, meio + 8); i++) {
+        if (/,$/.test(palavras[i])) { if (Math.abs(i - meio) < dist) { dist = Math.abs(i - meio); melhor = i; } }
+      }
+      if (melhor < 0) return frase;
+      palavras[melhor] = palavras[melhor].replace(/,$/, ".");
+      return palavras.slice(0, melhor + 1).join(" ") + " " + palavras.slice(melhor + 1).join(" ");
+    }).join(" ");
+  }
+  function taxaFala() {
+    var est = ESTILOS[estiloVoz()] || ESTILOS.jarvis;
+    return Math.min(1.6, Math.max(0.6, velocidade() * est.taxa));
+  }
+
   function vozEscolhida() {
     var v = "faber";
     try { v = localStorage.getItem("orbe-voz-nome") || "faber"; } catch (e) {}
@@ -115,11 +151,15 @@
   var vozEpoca = 0;          // muda a cada corte: fala antiga perde a validade
   var vozDaResposta = false; // a resposta tomou a vez; narração fica quieta
   var narraPendente = null;  // no máximo uma frase esperando
+  var narracaoFechada = false; // a resposta já foi pedida: nada novo entra
+  var falaEsperando = null;    // resposta esperando a etapa terminar
   var ultimaNarrada = "";
 
   function cortarVoz() {
     vozEpoca++;
     vozDaResposta = false;
+    narracaoFechada = false;
+    falaEsperando = null;
     narraPendente = null;
     ultimaNarrada = "";
     window.orbeFalando = false;
@@ -136,14 +176,14 @@
   window.orbeFalar = function (texto) { falar(texto); };
   window.orbePedidoAtual = function () { return ultimoPedido; };
 
-  function falarNoNavegador(texto, epoca) {
+  function falarNoNavegador(texto, epoca, taxa) {
     if (!("speechSynthesis" in window) || !texto) { terminarResposta(epoca); return; }
     try {
       if (!vozesBoas) carregarVozes();
       var fala = new SpeechSynthesisUtterance(texto.slice(0, 900));
       fala.lang = "pt-BR";
-      fala.rate = velocidade();
-      fala.pitch = 0.98;
+      fala.rate = taxa || taxaFala();
+      fala.pitch = estiloVoz() === "butler" ? 0.92 : 0.98;
       if (vozesBoas && vozesBoas.length) fala.voice = vozesBoas[0];
       fala.onend = fala.onerror = function () { terminarResposta(epoca); };
       window.speechSynthesis.speak(fala);
@@ -159,29 +199,57 @@
 
   function falar(texto) {
     if (!texto) return;
-    texto = paraFalaTexto(texto);
+    texto = respirar(paraFalaTexto(texto));
+    var taxa = taxaFala();
+    // a narração em curso termina primeiro: a resposta não atropela a etapa
+    var etapaTocando = !!(audioEtapa && !audioEtapa.paused && !audioEtapa.ended);
+    var navegadorTocando = !!(window.speechSynthesis && window.speechSynthesis.speaking && !audioEtapa);
+    narracaoFechada = true;
+    narraPendente = null;
+    if (etapaTocando || navegadorTocando) {
+      falaEsperando = { texto: texto, taxa: taxa };
+      var soltar = function () {
+        var p = falaEsperando;
+        falaEsperando = null;
+        if (p) falarAgora(p.texto, p.taxa);
+      };
+      if (etapaTocando) {
+        audioEtapa.addEventListener("ended", soltar, { once: true });
+        // rede de segurança: se o evento não vier, solta no fim da duração
+        var ms = Math.max(1200, (audioEtapa.duration || 4) * 1000 + 600);
+        setTimeout(function () { if (falaEsperando) soltar(); }, ms);
+      } else {
+        setTimeout(soltar, 900);
+      }
+      return;
+    }
+    falarAgora(texto, taxa);
+  }
+
+  function falarAgora(texto, taxa) {
     cortarVoz();
+    narracaoFechada = true;
     vozEpoca++;
     var epoca = vozEpoca;
     // a vez é da resposta desde já: a narração para aqui, não espera o áudio chegar
     vozDaResposta = true;
     window.orbeFalando = true;
     var motor = motorVoz();
-    if (motor === "navegador") { falarNoNavegador(texto, epoca); return; }
+    if (motor === "navegador") { falarNoNavegador(texto, epoca, taxa); return; }
     var url = "/api/falar?texto=" + encodeURIComponent(texto.slice(0, 1200)) +
-              "&motor=" + motor + "&v=" + velocidade() + "&voz=" + vozEscolhida();
+              "&motor=" + motor + "&v=" + (taxa || velocidade()) + "&voz=" + vozEscolhida();
     fetch(url).then(function (r) {
       if (!r.ok) throw new Error("sem voz");
       return r.blob();
     }).then(function (blob) {
       if (epoca !== vozEpoca) return;
       var a = new Audio(URL.createObjectURL(blob));
-      a.playbackRate = velocidade();
+      a.playbackRate = taxa || velocidade();
       audioAtual = a;
       a.addEventListener("ended", function () { terminarResposta(epoca); });
-      a.addEventListener("error", function () { falarNoNavegador(texto, epoca); });
-      a.play().catch(function () { falarNoNavegador(texto, epoca); });
-    }).catch(function () { falarNoNavegador(texto, epoca); });
+      a.addEventListener("error", function () { falarNoNavegador(texto, epoca, taxa); });
+      a.play().catch(function () { falarNoNavegador(texto, epoca, taxa); });
+    }).catch(function () { falarNoNavegador(texto, epoca, taxa); });
   }
 
   /* ---- progresso ao vivo: o agente escreve, a página lê e narra ---- */
@@ -212,7 +280,11 @@
       .replace(/\b(\d+)\s?d\b/g, "$1 dias")
       .replace(/\b(\d+)\s?h\b/g, "$1 horas")
       .replace(/\b(\d+)\s?min\b/g, "$1 minutos")
-      .replace(/\s*([,;:])\s*/g, "$1 ")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[*_`~^#]/g, "")
+      .replace(/^\s*>\s*/gm, "")
+      .replace(/([^\d])[;:]\s*/g, "$1, ")
+      .replace(/\s*([,])\s*/g, "$1 ")
       .replace(/(\d), (\d)/g, "$1,$2")   // 184,73 é decimal, não pausa
       .replace(/\s+/g, " ")
       .trim();
@@ -246,14 +318,14 @@
     if (motorVoz() === "navegador") { dizerNarracao(frase); return; }
     var epoca = vozEpoca;
     var url = "/api/falar?texto=" + encodeURIComponent(frase.slice(0, 300)) +
-              "&motor=" + motorVoz() + "&v=" + velocidade() + "&voz=" + vozEscolhida();
+              "&motor=" + motorVoz() + "&v=" + taxaFala() + "&voz=" + vozEscolhida();
     fetch(url).then(function (r) {
       if (!r.ok) throw new Error("sem voz");
       return r.blob();
     }).then(function (blob) {
-      if (epoca !== vozEpoca || vozDaResposta) return;
+      if (epoca !== vozEpoca || vozDaResposta || narracaoFechada) return;
       var a = new Audio(URL.createObjectURL(blob));
-      a.playbackRate = velocidade();
+      a.playbackRate = taxaFala();
       audioEtapa = a;
       a.addEventListener("ended", function () {
         var epocaAtual = vozEpoca;
@@ -266,12 +338,12 @@
   }
 
   function narrarLinha(texto) {
-    if (!narrarAtivo() || vozDaResposta || window.orbeFalando) return;
+    if (!narrarAtivo() || vozDaResposta || narracaoFechada || window.orbeFalando) return;
     // só há etapas para narrar enquanto o pedido está em curso: leitura feita
     // depois que a resposta chegou era a etapa velha falando fora de hora
     if (!document.querySelector(".conversa.pensando")) return;
     if (!("speechSynthesis" in window)) return;
-    var frase = paraFala(texto);
+    var frase = paraFala(respirar(paraFalaTexto(texto)));
     if (!frase || frase === ultimaNarrada) return;
     ultimaNarrada = frase;
     // falando agora: guarda só a mais nova. Fila comprida virava atraso e
@@ -567,6 +639,14 @@
     '  <button type="button" data-motor="nuvem">nuvem</button>' +
     '  <button type="button" data-motor="navegador">navegador</button>' +
     '</div>' +
+    '<div class="ajustes-voz ajustes-estilo">' +
+    '  <span class="ajustes-rotulo">personalidade</span>' +
+    '  <button type="button" data-estilo="jarvis">jarvis</button>' +
+    '  <button type="button" data-estilo="butler">butler</button>' +
+    '  <button type="button" data-estilo="executivo">executivo</button>' +
+    '  <button type="button" data-estilo="companheiro">companheiro</button>' +
+    '  <button type="button" data-estilo="neutro">neutro</button>' +
+    '</div>' +
     '<div class="ajustes-voz">' +
     '  <span class="ajustes-rotulo">timbre</span>' +
     '  <button type="button" data-timbre="faber" data-para="local">faber</button>' +
@@ -613,6 +693,10 @@
     ajustes.querySelectorAll("[data-narra]").forEach(function (b) {
       b.classList.toggle("on", (b.getAttribute("data-narra") === "1") === narrarAtivo());
     });
+    var est = estiloVoz();
+    ajustes.querySelectorAll("[data-estilo]").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-estilo") === est);
+    });
   }
 
   ajustes.querySelectorAll("[data-narra]").forEach(function (b) {
@@ -640,6 +724,13 @@
     });
   });
 
+  ajustes.querySelectorAll("[data-estilo]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      try { localStorage.setItem("orbe-voz-estilo", b.getAttribute("data-estilo")); } catch (e) {}
+      marcarVoz();
+    });
+  });
+
   ajustes.querySelectorAll("[data-timbre]").forEach(function (b) {
     b.addEventListener("click", function () {
       try { localStorage.setItem("orbe-voz-nome", b.getAttribute("data-timbre")); } catch (e) {}
@@ -649,7 +740,14 @@
 
   ajustes.querySelectorAll("[data-amostra]").forEach(function (b) {
     b.addEventListener("click", function () {
-      falar("Boa noite, meu patrão. A voz do Jarvis está assim agora.");
+      var frases = {
+        jarvis: "Boa noite, meu patrão. A voz do Jarvis está assim agora.",
+        butler: "Boa noite, senhor. Às suas ordens, como sempre.",
+        executivo: "Pronto. A voz do Jarvis está assim, direta ao ponto.",
+        companheiro: "Boa noite. É assim que eu soo por aqui, do seu lado.",
+        neutro: "A voz do Jarvis está configurada assim."
+      };
+      falar(frases[estiloVoz()] || frases.jarvis);
     });
   });
 
@@ -659,7 +757,7 @@
 
   function tocarFrase(motor, timbre, taxa) {
     return new Promise(function (resolve) {
-      var url = "/api/falar?texto=" + encodeURIComponent(FRASE_COMPARACAO) +
+      var url = "/api/falar?texto=" + encodeURIComponent(respirar(FRASE_COMPARACAO)) +
                 "&motor=" + motor + "&v=" + taxa + "&voz=" + timbre;
       fetch(url).then(function (r) {
         if (!r.ok) throw new Error("sem voz");
