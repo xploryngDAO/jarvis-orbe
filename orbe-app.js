@@ -275,6 +275,9 @@
         lerProgresso(id);
       }, 1000);
     }
+    // o servidor já grava um parcial na hora: a primeira leitura é cedo,
+    // e depois entra no ritmo de 1,5 s
+    var atraso = tentativas === 0 ? 350 : 1500;
     setTimeout(function () {
       fetch("/api/resposta?id=" + encodeURIComponent(id))
         .then(function (r) { return r.json(); })
@@ -359,7 +362,7 @@
             try { window.orbeEtapas([{ t: "servidor local fora do ar", e: "feito" }], "jarvis · etapas"); } catch (e) {}
           }
         });
-    }, 1500);
+    }, atraso);
   }
 
   function reduzirFoto(arquivo, retorno) {
