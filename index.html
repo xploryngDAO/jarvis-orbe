@@ -8063,6 +8063,7 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
   body.mobile-enxuto .nucleo-cabeca { padding: 6px 16px 2px; }
   body.mobile-enxuto .nucleo-estado { padding: 0 16px 8px; }
   body.mobile-enxuto .dock {
+    z-index: 40 !important;
     left: 12px !important; right: 12px !important; bottom: 10px; width: auto !important;
     transform: none !important; max-width: none !important;
   }
@@ -9790,6 +9791,9 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
     emAjusteMobile = true;
     setTimeout(function () { emAjusteMobile = false; }, 0);
     var celular = noCelular();
+    // no celular a mesa é a base: sem ela o grafo volta aos anéis e o campo
+    // fica atrás do painel
+    if (celular && !document.body.classList.contains("ui-mesa")) aplicarMesa(true);
     document.body.classList.toggle("mobile-enxuto", celular);
     if (!celular) { document.body.removeAttribute("data-vista"); botaoVista.hidden = true; return; }
     var salva = null;
