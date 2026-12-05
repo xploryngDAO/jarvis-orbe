@@ -7378,76 +7378,123 @@ window.HUB = {
 
 </script>
 <script>
-/* Chave de acesso — quando o servidor tem chave.txt, toda rota /api/ precisa
-   dela. Vale para o túnel: sem PIN, qualquer um acordaria o agente. O PIN fica
-   no navegador e é pedido uma vez. */
+/* Porta de entrada — quando o servidor tem chave.txt, toda rota /api/ precisa
+   dela. A tela abre ANTES de qualquer resposta: no celular, esperar o ping
+   deixava a página sem porta nenhuma. Se o servidor não pedir chave, ela some
+   sozinha em um instante. */
 (function () {
   var CHAVE = "orbe-chave";
   var origem = window.fetch;
+  var caixa = null;
+
+  function lerChave() {
+    try { return localStorage.getItem(CHAVE) || ""; } catch (e) { return ""; }
+  }
+
   function comChave(opcoes) {
-    var chave = "";
-    try { chave = localStorage.getItem(CHAVE) || ""; } catch (e) {}
+    var chave = lerChave();
     if (!chave) return opcoes;
     var o = opcoes ? Object.assign({}, opcoes) : {};
     o.headers = Object.assign({}, o.headers || {}, { "X-Orbe-Chave": chave });
     return o;
   }
+
   window.fetch = function (url, opcoes) {
     var alvo = String(url || "");
     var api = alvo.indexOf("/api/") === 0 || alvo.indexOf(location.origin + "/api/") === 0;
     if (!api) return origem.apply(window, arguments);
     return origem.call(window, url, comChave(opcoes)).then(function (r) {
-      if (r.status === 401) {
-        r.clone().json().then(function (d) {
-          if (d && d.precisaChave) pedirChave();
-        }).catch(function () { pedirChave(); });
-      }
+      if (r.status === 401) { abrirPorta("pin"); }
       return r;
     });
   };
 
-  var caixa = null;
-  function pedirChave() {
-    if (caixa) { caixa.hidden = false; caixa.querySelector("input").focus(); return; }
+  function abrirPorta(modo) {
+    if (caixa) {
+      caixa.hidden = false;
+      caixa.dataset.modo = modo;
+      pintar(modo);
+      if (modo === "pin") caixa.querySelector("input").focus();
+      return;
+    }
     caixa = document.createElement("form");
     caixa.className = "chave-caixa";
-    var jaTentou = false;
-    try { jaTentou = !!localStorage.getItem(CHAVE); } catch (e) {}
-    caixa.innerHTML = '<span class="chave-orbe" aria-hidden="true"></span>' +
+    caixa.dataset.modo = modo;
+    caixa.innerHTML =
+      '<span class="chave-orbe" aria-hidden="true"></span>' +
       '<h1>Jarvis</h1>' +
-      '<p class="chave-explica">' + (jaTentou
-        ? "O PIN guardado foi recusado. Digite de novo para abrir a conversa."
-        : "Este aparelho ainda não tem acesso. Digite o PIN do servidor para conversar de verdade.") + '</p>' +
+      '<p class="chave-explica"></p>' +
       '<label>PIN<input type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="24" placeholder="······"></label>' +
       '<button type="submit">entrar</button>' +
+      '<button type="button" class="chave-recarregar">tentar de novo</button>' +
       '<small>O PIN está no arquivo de chave do servidor. Ele fica guardado só neste navegador e pode ser apagado nas configurações do site.</small>';
     document.body.appendChild(caixa);
-    var campo = caixa.querySelector("input");
-    campo.focus();
+    caixa.querySelector(".chave-recarregar").addEventListener("click", function () {
+      location.reload();
+    });
     caixa.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var valor = campo.value.trim();
+      var valor = caixa.querySelector("input").value.trim();
       if (!valor) return;
       try { localStorage.setItem(CHAVE, valor); } catch (e) {}
       caixa.hidden = true;
       location.reload();
     });
+    pintar(modo);
+    if (modo === "pin") caixa.querySelector("input").focus();
   }
 
-  // se a página abrir sem resposta e o servidor pedir chave, a caixa aparece;
-  // com chave válida, a página diz que está conectada
-  window.addEventListener("load", function () {
+  function pintar(modo) {
+    if (!caixa) return;
+    var texto = caixa.querySelector(".chave-explica");
+    var campo = caixa.querySelector("label");
+    var botao = caixa.querySelector('button[type="submit"]');
+    var tentar = caixa.querySelector(".chave-recarregar");
+    if (modo === "verificando") {
+      texto.textContent = "Conectando ao servidor do Jarvis…";
+      campo.hidden = true; botao.hidden = true; tentar.hidden = true;
+      return;
+    }
+    if (modo === "semconexao") {
+      texto.textContent = "Não consegui falar com o servidor do Jarvis. Confira a rede e tente de novo.";
+      campo.hidden = true; botao.hidden = true; tentar.hidden = false;
+      return;
+    }
+    var recusado = false;
+    try { recusado = !!localStorage.getItem(CHAVE); } catch (e) {}
+    texto.textContent = recusado
+      ? "O PIN guardado foi recusado. Digite de novo para abrir a conversa."
+      : "Este aparelho ainda não tem acesso. Digite o PIN do servidor para conversar de verdade.";
+    campo.hidden = false; botao.hidden = false; tentar.hidden = true;
+  }
+
+  function fecharPorta() {
+    if (caixa) caixa.hidden = true;
+  }
+
+  function verificar() {
     fetch("/api/ping").then(function (r) {
-      if (r.status === 401) { pedirChave(); return; }
+      if (r.status === 401) { abrirPorta("pin"); return; }
+      if (!r.ok) { abrirPorta("semconexao"); return; }
+      fecharPorta();
       var meta = document.querySelector(".topo-meta");
-      if (meta && r.ok) {
+      if (meta) {
         var selo = document.createElement("span");
         selo.className = "chip chip-ok chave-ok";
         selo.innerHTML = "<i></i>conectado";
         meta.appendChild(selo);
       }
-    }).catch(function () {});
-  });
+    }).catch(function () { abrirPorta("semconexao"); });
+  }
+
+  // sem chave guardada, a porta aparece já: não espera rede nem resposta
+  if (!lerChave()) abrirPorta("verificando");
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", verificar);
+  } else {
+    verificar();
+  }
+  window.orbePorta = { abrir: abrirPorta, fechar: fecharPorta };
 })();
 </script>
 <script src="orbe-app.js"></script>
@@ -8130,6 +8177,10 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
   font: inherit; font-size: 15px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer;
 }
 .chave-caixa button:active { transform: scale(0.99); }
+.chave-caixa .chave-recarregar {
+  width: min(320px, 100%); min-height: 44px; background: none; color: var(--ink-3);
+  border: 1px solid var(--hair); font-weight: 500; font-size: 13px;
+}
 .chave-caixa small { max-width: 320px; text-align: center; font-size: 11.5px; line-height: 1.5; color: var(--ink-4); }
 .chave-ok { margin-left: 8px; }
 
