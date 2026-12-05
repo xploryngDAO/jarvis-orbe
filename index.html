@@ -7408,13 +7408,19 @@ window.HUB = {
 
   var caixa = null;
   function pedirChave() {
-    if (caixa) { caixa.hidden = false; return; }
+    if (caixa) { caixa.hidden = false; caixa.querySelector("input").focus(); return; }
     caixa = document.createElement("form");
     caixa.className = "chave-caixa";
-    caixa.innerHTML = '<p class="mono">acesso ao jarvis</p>' +
-      '<label>PIN<input type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="24"></label>' +
+    var jaTentou = false;
+    try { jaTentou = !!localStorage.getItem(CHAVE); } catch (e) {}
+    caixa.innerHTML = '<span class="chave-orbe" aria-hidden="true"></span>' +
+      '<h1>Jarvis</h1>' +
+      '<p class="chave-explica">' + (jaTentou
+        ? "O PIN guardado foi recusado. Digite de novo para abrir a conversa."
+        : "Este aparelho ainda não tem acesso. Digite o PIN do servidor para conversar de verdade.") + '</p>' +
+      '<label>PIN<input type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="24" placeholder="······"></label>' +
       '<button type="submit">entrar</button>' +
-      '<small>o PIN é o que está no arquivo de chave do servidor; ele fica só neste navegador.</small>';
+      '<small>O PIN está no arquivo de chave do servidor. Ele fica guardado só neste navegador e pode ser apagado nas configurações do site.</small>';
     document.body.appendChild(caixa);
     var campo = caixa.querySelector("input");
     campo.focus();
@@ -7428,10 +7434,18 @@ window.HUB = {
     });
   }
 
-  // se a página abrir sem resposta e o servidor pedir chave, a caixa aparece
+  // se a página abrir sem resposta e o servidor pedir chave, a caixa aparece;
+  // com chave válida, a página diz que está conectada
   window.addEventListener("load", function () {
     fetch("/api/ping").then(function (r) {
-      if (r.status === 401) pedirChave();
+      if (r.status === 401) { pedirChave(); return; }
+      var meta = document.querySelector(".topo-meta");
+      if (meta && r.ok) {
+        var selo = document.createElement("span");
+        selo.className = "chip chip-ok chave-ok";
+        selo.innerHTML = "<i></i>conectado";
+        meta.appendChild(selo);
+      }
     }).catch(function () {});
   });
 })();
@@ -8086,18 +8100,50 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
 }
 
 /* ---- celular: a coluna vira barra e o histórico vira folha ---- */
+/* ---- porta de entrada: em tela cheia, sem dúvida ---- */
 .chave-caixa {
-  position: fixed; inset: 0; margin: auto; width: min(320px, calc(100vw - 40px)); height: fit-content;
-  z-index: 60; display: flex; flex-direction: column; gap: 10px; padding: 18px;
-  background: var(--card); color: var(--ink); border: 1px solid var(--hair);
-  border-radius: var(--r-lg); box-shadow: 0 30px 80px -40px #000;
+  position: fixed; inset: 0; margin: 0; width: 100%; height: 100%;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: 14px; padding: 28px 24px; z-index: 60;
+  background: var(--paper); color: var(--ink);
+  border: 0; border-radius: 0;
 }
 .chave-caixa[hidden] { display: none; }
-.chave-caixa p { margin: 0; font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
-.chave-caixa label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-2); }
-.chave-caixa input { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--ink); letter-spacing: .2em; }
-.chave-caixa button { appearance: none; border: 0; border-radius: 10px; padding: 11px; font: inherit; font-size: 13px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; }
-.chave-caixa small { font-size: 10.5px; line-height: 1.5; color: var(--ink-4); }
+.chave-caixa h1 {
+  margin: 0; font-size: 30px; letter-spacing: -0.02em; font-weight: 600;
+}
+.chave-orbe {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #c4b5fd, #6366f1 46%, #1b4fe0 74%, rgba(27,79,224,0) 78%);
+  box-shadow: 0 0 30px -6px rgba(99, 102, 241, 0.9);
+  animation: halo-respira 5s ease-in-out infinite;
+}
+.chave-explica { margin: 0; max-width: 320px; text-align: center; font-size: 14px; line-height: 1.55; color: var(--ink-3); }
+.chave-caixa label { display: flex; flex-direction: column; gap: 7px; width: min(320px, 100%); font-size: 12px; color: var(--ink-3); }
+.chave-caixa input {
+  font: inherit; font-size: 20px; letter-spacing: 0.4em; text-align: center;
+  padding: 14px; border: 1px solid var(--hair); border-radius: 12px;
+  background: var(--card); color: var(--ink);
+}
+.chave-caixa button {
+  width: min(320px, 100%); min-height: 50px; appearance: none; border: 0; border-radius: 12px;
+  font: inherit; font-size: 15px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer;
+}
+.chave-caixa button:active { transform: scale(0.99); }
+.chave-caixa small { max-width: 320px; text-align: center; font-size: 11.5px; line-height: 1.5; color: var(--ink-4); }
+.chave-ok { margin-left: 8px; }
+
+@media (min-width: 861px) {
+  .chave-caixa {
+    inset: auto; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(380px, calc(100vw - 40px)); height: auto; border-radius: var(--r-lg);
+    border: 1px solid var(--hair); box-shadow: 0 40px 90px -44px #000;
+  }
+  .chave-orbe { width: 44px; height: 44px; }
+  .chave-caixa h1 { font-size: 22px; }
+  .chave-caixa input { font-size: 17px; padding: 11px; }
+  .chave-caixa button { min-height: 44px; font-size: 13px; }
+}
 
 .historico-abrir { display: none; }
 @media (max-width: 860px) {
