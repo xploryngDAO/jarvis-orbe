@@ -58,6 +58,7 @@
 
   var ocupado = false;
   var ultimoPedido = null;
+  var ultimoParcial = "";
 
   function orbe(acao, arg) {
     var api = window.orbeJarvis;
@@ -287,6 +288,17 @@
             if (window.orbeEtapas) {
               try { window.orbeEtapas([{ t: "interrompido", e: "feito" }], "jarvis · etapas"); } catch (e) {}
             }
+            return;
+          }
+          // resposta em construção: o agente grava o que já sabe antes do fim
+          if (d && !d.resposta && d.parcial) {
+            var parcial = String(d.parcial);
+            if (parcial !== ultimoParcial) {
+              ultimoParcial = parcial;
+              elResposta.textContent = parcial;
+              if (window.orbeParcial) { try { window.orbeParcial(parcial); } catch (e) {} }
+            }
+            esperar(id, tentativas + 1);
             return;
           }
           if (d && d.resposta) {

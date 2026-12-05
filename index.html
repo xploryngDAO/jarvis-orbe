@@ -8140,6 +8140,12 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
   0%, 100% { transform: scale(1); box-shadow: 0 0 26px -6px rgba(99, 102, 241, 0.9); }
   50% { transform: scale(1.06); box-shadow: 0 0 34px -4px rgba(139, 92, 246, 0.95); }
 }
+
+body.ui-mesa .hist-parcial {
+  margin: 8px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--ink-2);
+  border-left: 2px solid color-mix(in srgb, var(--acento-vivo) 45%, transparent);
+  padding-left: 10px;
+}
 @media (max-width: 860px) {
   /* no celular a mesa vira o modo colunas já otimizado */
   body.ui-mesa .mesa-rail, body.ui-mesa .mesa-lente, body.ui-mesa .mesa-paleta { display: none !important; }
@@ -8602,6 +8608,20 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
     if (typeof etapasOriginais === "function") etapasOriginais(passos, rotulo);
     var primeiro = passos && passos.length ? String(passos[0].t || passos[0].texto || "") : "";
     if (primeiro.indexOf("pergunta") >= 0) { fecharVivo(); abrirVivo(); }
+  };
+
+  // o agente publica o que já sabe antes de fechar a resposta
+  window.orbeParcial = function (texto) {
+    if (!blocoVivo) abrirVivo();
+    if (!blocoVivo) return;
+    var p = blocoVivo.querySelector(".hist-parcial");
+    if (!p) {
+      p = document.createElement("p");
+      p.className = "hist-parcial";
+      blocoVivo.querySelector(".hist").appendChild(p);
+    }
+    p.textContent = texto;
+    histEl.scrollTop = histEl.scrollHeight;
   };
 
   window.orbeEtapa = function (texto) {
