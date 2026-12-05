@@ -7362,6 +7362,65 @@ window.HUB = {
 })();
 
 </script>
+<script>
+/* Chave de acesso — quando o servidor tem chave.txt, toda rota /api/ precisa
+   dela. Vale para o túnel: sem PIN, qualquer um acordaria o agente. O PIN fica
+   no navegador e é pedido uma vez. */
+(function () {
+  var CHAVE = "orbe-chave";
+  var origem = window.fetch;
+  function comChave(opcoes) {
+    var chave = "";
+    try { chave = localStorage.getItem(CHAVE) || ""; } catch (e) {}
+    if (!chave) return opcoes;
+    var o = opcoes ? Object.assign({}, opcoes) : {};
+    o.headers = Object.assign({}, o.headers || {}, { "X-Orbe-Chave": chave });
+    return o;
+  }
+  window.fetch = function (url, opcoes) {
+    var alvo = String(url || "");
+    var api = alvo.indexOf("/api/") === 0 || alvo.indexOf(location.origin + "/api/") === 0;
+    if (!api) return origem.apply(window, arguments);
+    return origem.call(window, url, comChave(opcoes)).then(function (r) {
+      if (r.status === 401) {
+        r.clone().json().then(function (d) {
+          if (d && d.precisaChave) pedirChave();
+        }).catch(function () { pedirChave(); });
+      }
+      return r;
+    });
+  };
+
+  var caixa = null;
+  function pedirChave() {
+    if (caixa) { caixa.hidden = false; return; }
+    caixa = document.createElement("form");
+    caixa.className = "chave-caixa";
+    caixa.innerHTML = '<p class="mono">acesso ao jarvis</p>' +
+      '<label>PIN<input type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="24"></label>' +
+      '<button type="submit">entrar</button>' +
+      '<small>o PIN é o que está no arquivo de chave do servidor; ele fica só neste navegador.</small>';
+    document.body.appendChild(caixa);
+    var campo = caixa.querySelector("input");
+    campo.focus();
+    caixa.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var valor = campo.value.trim();
+      if (!valor) return;
+      try { localStorage.setItem(CHAVE, valor); } catch (e) {}
+      caixa.hidden = true;
+      location.reload();
+    });
+  }
+
+  // se a página abrir sem resposta e o servidor pedir chave, a caixa aparece
+  window.addEventListener("load", function () {
+    fetch("/api/ping").then(function (r) {
+      if (r.status === 401) pedirChave();
+    }).catch(function () {});
+  });
+})();
+</script>
 <script src="orbe-app.js"></script>
 
 <style>
@@ -7502,6 +7561,19 @@ window.HUB = {
   color: var(--ink); border-color: var(--hair-strong);
 }
 /* ---- celular: a coluna vira barra e o histórico vira folha ---- */
+.chave-caixa {
+  position: fixed; inset: 0; margin: auto; width: min(320px, calc(100vw - 40px)); height: fit-content;
+  z-index: 60; display: flex; flex-direction: column; gap: 10px; padding: 18px;
+  background: var(--card); color: var(--ink); border: 1px solid var(--hair);
+  border-radius: var(--r-lg); box-shadow: 0 30px 80px -40px #000;
+}
+.chave-caixa[hidden] { display: none; }
+.chave-caixa p { margin: 0; font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.chave-caixa label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.chave-caixa input { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--ink); letter-spacing: .2em; }
+.chave-caixa button { appearance: none; border: 0; border-radius: 10px; padding: 11px; font: inherit; font-size: 13px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; }
+.chave-caixa small { font-size: 10.5px; line-height: 1.5; color: var(--ink-4); }
+
 .historico-abrir { display: none; }
 @media (max-width: 860px) {
   body.layout-colunas .nucleo-coluna {
@@ -7996,7 +8068,9 @@ window.HUB = {
   var param = new URLSearchParams(location.search).get("layout");
   var salvo = null;
   try { salvo = localStorage.getItem(CHAVE_LAYOUT); } catch (e) {}
-  var inicio = param === "colunas" ? true : (param === "grafo" ? false : salvo === "colunas");
+  // o desenho novo é o padrão; ?layout=grafo volta aos anéis, e a escolha fica
+  // guardada no navegador
+  var inicio = param === "grafo" ? false : (param === "colunas" ? true : salvo !== "grafo");
   aplicar(inicio);
 
   /* ============================================================
