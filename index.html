@@ -7560,6 +7560,143 @@ window.HUB = {
 .forca-acoes button:hover, .forca-acoes button:focus-visible {
   color: var(--ink); border-color: var(--hair-strong);
 }
+
+/* ============================================================
+   Mesa — rail de lentes, conversa em thread, paleta de comandos
+   ============================================================ */
+.mesa-rail, .mesa-lente, .mesa-paleta { display: none; }
+
+body.ui-mesa .mesa-rail {
+  display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: 64px; z-index: 22;
+  flex-direction: column; align-items: center; gap: 5px; padding: 10px 0 12px;
+  border-right: 1px solid var(--hair); background: var(--vidro);
+}
+.mesa-rail button {
+  width: 50px; height: 46px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 3px; appearance: none; background: none; cursor: pointer;
+  border: 1px solid transparent; border-radius: 12px; color: var(--ink-3);
+  font: inherit; font-size: 8.5px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.mesa-rail button svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.mesa-rail button:hover { color: var(--ink); border-color: var(--hair); }
+.mesa-rail button.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); }
+.mesa-rail .mesa-rodape { margin-top: auto; }
+
+body.ui-mesa .topo { left: 64px; }
+body.ui-mesa .trilha { left: 78px; }
+body.ui-mesa .nucleo-coluna { top: 0; bottom: 0; border-left: 1px solid var(--hair); }
+/* o vidro começa abaixo da nuvem: o canvas precisa aparecer na caixa dela */
+body.ui-mesa .nucleo-coluna::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 168px; bottom: 0;
+  background: var(--vidro-forte); z-index: -1;
+}
+body.ui-mesa .dock { z-index: 26; }
+body.ui-mesa .ferramentas { top: 62px; left: 76px; }
+body.ui-mesa .coluna-linha { display: none; }
+body.ui-mesa .nucleo-vista { height: 168px; }
+
+/* conversa em thread */
+body.ui-mesa .historico { padding: 4px 14px 104px; gap: 16px; }
+body.ui-mesa .hist {
+  display: flex; flex-direction: column; gap: 6px; width: 100%;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+}
+body.ui-mesa .hist:hover, body.ui-mesa .hist:focus-visible { background: none; }
+body.ui-mesa .hist-quando { font-size: 9px; color: var(--ink-4); letter-spacing: 0.06em; }
+body.ui-mesa .hist-titulo { display: none; }
+body.ui-mesa .hist-pergunta {
+  align-self: flex-end; max-width: 88%; margin: 0;
+  background: var(--accent); color: #fff; font-size: 12.5px; line-height: 1.4;
+  padding: 8px 12px; border-radius: 14px 14px 4px 14px;
+}
+body.ui-mesa .hist-resposta {
+  max-width: 94%; margin: 0; display: block; -webkit-line-clamp: unset;
+  background: var(--card); border: 1px solid var(--hair); color: var(--ink-2);
+  font-size: 12.5px; line-height: 1.5; padding: 10px 12px;
+  border-radius: 4px 14px 14px 14px;
+}
+body.ui-mesa .hist-chips { margin-top: 1px; }
+
+/* lentes */
+body.ui-mesa .mesa-lente[data-aberta="1"] {
+  display: block; position: fixed; left: 64px; right: var(--col); top: 54px; bottom: 0;
+  z-index: 20; overflow-y: auto; padding: 22px 26px 48px;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  backdrop-filter: blur(12px);
+}
+.mesa-titulo {
+  margin: 0 0 16px; font-family: var(--mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-3);
+}
+.mesa-vazio { max-width: 520px; font-size: 13px; line-height: 1.6; color: var(--ink-4); }
+
+.mesa-tempo { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 1px solid var(--hair); }
+.mesa-tempo li { position: relative; padding: 0 0 18px 16px; cursor: pointer; }
+.mesa-tempo li::before {
+  content: ""; position: absolute; left: -23px; top: 4px; width: 9px; height: 9px;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.mesa-tempo li.mesa-dia {
+  cursor: default; padding: 0 0 10px 16px; font-family: var(--mono); font-size: 9.5px;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-4);
+}
+.mesa-tempo li.mesa-dia::before { background: var(--hair-strong); box-shadow: none; width: 7px; height: 7px; left: -22px; }
+.mesa-tempo time { font-family: var(--mono); font-size: 10px; color: var(--ink-3); }
+.mesa-tempo b { display: block; font-size: 13px; color: var(--ink); margin: 2px 0 2px; }
+.mesa-tempo p { margin: 0 0 3px; font-size: 12px; color: var(--ink-3); }
+.mesa-tempo small { font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); }
+.mesa-tempo li:hover b { color: var(--accent-ink); }
+
+.mesa-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.mesa-arte {
+  appearance: none; text-align: left; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 13px;
+  border: 1px solid var(--hair); border-radius: var(--r-md);
+  background: var(--card); color: var(--ink-2);
+}
+.mesa-arte:hover, .mesa-arte:focus-visible { border-color: var(--hair-strong); }
+.mesa-arte-tipo {
+  align-self: flex-start; font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+  text-transform: uppercase; padding: 2px 6px; border-radius: 6px;
+  background: var(--accent-soft); color: var(--accent-ink);
+}
+.mesa-arte b { font-size: 12.5px; color: var(--ink); line-height: 1.35; }
+.mesa-arte small { font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); }
+
+/* paleta */
+body.ui-mesa .mesa-paleta[data-aberta="1"] {
+  display: block; position: fixed; inset: 0; z-index: 44;
+  background: color-mix(in srgb, #05070f 62%, transparent);
+  backdrop-filter: blur(6px);
+}
+.paleta-caixa {
+  position: absolute; left: 50%; top: 16vh; transform: translateX(-50%);
+  width: min(620px, calc(100vw - 40px)); overflow: hidden;
+  background: var(--card); border: 1px solid var(--hair); border-radius: 16px;
+  box-shadow: 0 40px 90px -44px #000;
+}
+.paleta-caixa input {
+  width: 100%; border: 0; border-bottom: 1px solid var(--hair); outline: none;
+  padding: 16px 18px; font: inherit; font-size: 15.5px; background: none; color: var(--ink);
+}
+.paleta-lista { max-height: 52vh; overflow-y: auto; padding: 6px; }
+.paleta-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer;
+  appearance: none; border: 0; background: none; font: inherit; text-align: left;
+  padding: 10px 12px; border-radius: 10px; color: var(--ink-2);
+}
+.paleta-item span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paleta-item small { margin-left: auto; font-family: var(--mono); font-size: 9.5px; color: var(--ink-4); white-space: nowrap; }
+.paleta-item.on { background: var(--accent-soft); color: var(--accent-ink); }
+.paleta-vazio { margin: 12px 14px; font-size: 12.5px; color: var(--ink-4); }
+
+@media (max-width: 860px) {
+  /* no celular a mesa vira o modo colunas já otimizado */
+  body.ui-mesa .mesa-rail, body.ui-mesa .mesa-lente, body.ui-mesa .mesa-paleta { display: none !important; }
+  body.ui-mesa .topo { left: 0; }
+  body.ui-mesa .trilha { left: 18px; }
+}
+
 /* ---- celular: a coluna vira barra e o histórico vira folha ---- */
 .chave-caixa {
   position: fixed; inset: 0; margin: auto; width: min(320px, calc(100vw - 40px)); height: fit-content;
@@ -7717,12 +7854,20 @@ window.HUB = {
   function colunaEfetiva(larguraJanela) {
     if (!document.body.classList.contains("layout-colunas")) return 0;
     if (larguraJanela < 861) return 0;
+    // na mesa o painel é proporcional: a cena ganha espaço em tela grande
+    if (document.body.classList.contains("ui-mesa")) {
+      return Math.min(460, Math.max(360, Math.round(larguraJanela * 0.32)));
+    }
     return Math.max(MIN_COLUNA, Math.min(larguraColuna, larguraJanela - MIN_GRAFO));
   }
 
   window.orbeLarguraGrafico = function (w) {
     var c = colunaEfetiva(w);
     return c ? w - c : w;
+  };
+  // modo mesa: a cena começa depois da rail, não no canto da tela
+  window.orbeGraficoX = function () {
+    return document.body.classList.contains("ui-mesa") ? 64 : 0;
   };
   // a cena do grafo respira quando a coluna estreita a janela: sem isto o anel
   // dos domínios era cortado nas laterais. Valem só com o layout ligado — a
@@ -7809,8 +7954,9 @@ window.HUB = {
     renderer.setScissor(0, 0, Wc, Hc);
     renderer.setViewport(0, 0, Wc, Hc);
     renderer.clear();
-    renderer.setScissor(0, 0, gw, Hc);
-    renderer.setViewport(0, 0, gw, Hc);
+    var gx = window.orbeGraficoX ? window.orbeGraficoX() : 0;
+    renderer.setScissor(gx, 0, gw, Hc);
+    renderer.setViewport(gx, 0, gw, Hc);
     if (window.__forca && window.__forcaPronta && grupoForca.visible) {
       passoForca(performance.now());
       posicionarRotulosForca();
@@ -8015,7 +8161,10 @@ window.HUB = {
   var ultimoAviso = 0;
 
   function aplicarLargura() {
-    document.body.style.setProperty("--col", larguraColuna + "px");
+    var v = document.body.classList.contains("ui-mesa")
+      ? colunaEfetiva(window.innerWidth) || 380
+      : larguraColuna;
+    document.body.style.setProperty("--col", v + "px");
   }
 
   linha.addEventListener("pointerdown", function (e) {
@@ -8051,6 +8200,8 @@ window.HUB = {
   /* ---------------- ligar e desligar ---------------- */
 
   function aplicar(ligar, guardar) {
+    // a mesa implica colunas: o botão de colunas não desmonta a mesa
+    if (document.body.classList.contains("ui-mesa")) ligar = true;
     document.body.classList.toggle("layout-colunas", !!ligar);
     aplicarLargura();
     if (window.__forcaPronta) ligarForca(!!ligar);
@@ -8327,9 +8478,10 @@ window.HUB = {
   function acharNoNoPonteiro(x, y) {
     if (!grupoForca.visible) return null;
     var b = C.renderer.domElement.getBoundingClientRect();
+    var gx = window.orbeGraficoX ? window.orbeGraficoX() : 0;
     var gw = window.orbeLarguraGrafico(Math.round(b.width));
-    if (x > gw) return null;
-    ndcF.x = (x / gw) * 2 - 1;
+    if (x > gw || x < gx) return null;
+    ndcF.x = ((x - gx) / gw) * 2 - 1;
     ndcF.y = -(y / window.innerHeight) * 2 + 1;
     raycasterF.setFromCamera(ndcF, C.camera);
     var alvos = nodosF.map(function (n) { return n.mesh; });
@@ -8355,6 +8507,7 @@ window.HUB = {
 
   function posicionarRotulosForca() {
     var proj = new THREE.Vector3();
+    var gx = window.orbeGraficoX ? window.orbeGraficoX() : 0;
     var gw = window.orbeLarguraGrafico(Math.round(C.renderer.domElement.clientWidth));
     var W = gw, H = window.innerHeight;
     var caixas = [];
@@ -8363,7 +8516,7 @@ window.HUB = {
       proj.copy(n.pos);
       grupoForca.localToWorld(proj);
       proj.project(C.camera);
-      var x = (proj.x * 0.5 + 0.5) * W;
+      var x = gx + (proj.x * 0.5 + 0.5) * W;
       var y = (-proj.y * 0.5 + 0.5) * H - 26;
       caixas.push({ r: r, x: x, y: y, z: proj.z, w: r.el.offsetWidth || 96 });
     });
@@ -8385,7 +8538,7 @@ window.HUB = {
 
     caixas.forEach(function (c) {
       if (c.y > H - 36) c.y = H - 36;
-      var fora = c.z > 1 || c.x < 30 || c.x > W - 30 || c.y < 62;
+      var fora = c.z > 1 || c.x < gx + 26 || c.x > gx + W - 26 || c.y < 62;
       c.r.el.style.opacity = fora ? "0" : "1";
       c.r.el.style.transform = "translate(-50%,-50%) translate(" + c.x.toFixed(1) + "px," + c.y.toFixed(1) + "px)";
     });
@@ -8511,6 +8664,316 @@ window.HUB = {
 
   // a vista por força é o desenho do modo colunas
   ligarForca(layoutAtivo());
+
+
+  /* ============================================================
+     Mesa — a interface repensada
+     Rail de lentes à esquerda, conversa em thread à direita, paleta
+     de comandos por cima. As lentes leem o que já existe: o histórico
+     do navegador e o grafo. Liga com ?ui=mesa ou pelo botão "mesa".
+     ============================================================ */
+
+  var CHAVE_MESA = "orbe-mesa";
+
+  var rail = document.createElement("aside");
+  rail.className = "mesa-rail";
+  rail.setAttribute("aria-label", "Lentes da mesa");
+  rail.innerHTML =
+    '<button type="button" data-lente="grafo" class="on" title="Grafo">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="2.4"/><circle cx="18" cy="7" r="2.4"/>' +
+    '<circle cx="13" cy="18" r="1.6"/><path d="M8 16 16.4 8.4M9 17.4 11.6 17.8"/></svg><span>grafo</span></button>' +
+    '<button type="button" data-lente="tempo" title="Linha do tempo">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16"/><circle cx="5" cy="8" r="2"/>' +
+    '<circle cx="5" cy="16" r="2"/><path d="M9 8h10M9 16h7"/></svg><span>tempo</span></button>' +
+    '<button type="button" data-lente="artefatos" title="Artefatos">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/>' +
+    '<path d="M3 15l5-4 4 3 3-2 6 5"/></svg><span>arte</span></button>' +
+    '<button type="button" class="mesa-rodape" id="mesa-paleta" title="Paleta de comandos (Ctrl+K)">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg><span>buscar</span></button>';
+  document.body.appendChild(rail);
+
+  var lenteTempo = document.createElement("section");
+  lenteTempo.className = "mesa-lente";
+  lenteTempo.id = "lente-tempo";
+  document.body.appendChild(lenteTempo);
+
+  var lenteArte = document.createElement("section");
+  lenteArte.className = "mesa-lente";
+  lenteArte.id = "lente-artefatos";
+  document.body.appendChild(lenteArte);
+
+  var paleta = document.createElement("div");
+  paleta.className = "mesa-paleta";
+  paleta.innerHTML = '<div class="paleta-caixa" role="dialog" aria-label="Paleta de comandos">' +
+    '<input type="search" placeholder="ir para um domínio, uma conversa, um artefato ou uma ação…" autocomplete="off">' +
+    '<div class="paleta-lista"></div></div>';
+  document.body.appendChild(paleta);
+  var paletaCampo = paleta.querySelector("input");
+  var paletaLista = paleta.querySelector(".paleta-lista");
+
+  var lenteAtual = "grafo";
+
+  function diaCurto(iso) {
+    try { return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); }
+    catch (e) { return ""; }
+  }
+  function horaCurtaDe(iso) {
+    try { return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+    catch (e) { return ""; }
+  }
+
+  function desenharLentes() {
+    // tempo: o fio do dia, do mais recente para o mais antigo
+    lenteTempo.textContent = "";
+    var tituloTempo = document.createElement("h2");
+    tituloTempo.className = "mesa-titulo";
+    tituloTempo.textContent = "linha do tempo";
+    lenteTempo.appendChild(tituloTempo);
+
+    if (!historico.length) {
+      var vazio = document.createElement("p");
+      vazio.className = "mesa-vazio";
+      vazio.textContent = "Nada registrado ainda. Cada conversa vira um ponto nesta linha, com hora, domínios e o artefato do dia.";
+      lenteTempo.appendChild(vazio);
+    } else {
+      var lista = document.createElement("ol");
+      lista.className = "mesa-tempo";
+      var diaAnterior = "";
+      historico.forEach(function (item) {
+        var dia = diaCurto(item.quando);
+        if (dia !== diaAnterior) {
+          var marca = document.createElement("li");
+          marca.className = "mesa-dia";
+          marca.textContent = dia;
+          lista.appendChild(marca);
+          diaAnterior = dia;
+        }
+        var li = document.createElement("li");
+        var hora = document.createElement("time");
+        hora.textContent = horaCurtaDe(item.quando);
+        var corpo = document.createElement("div");
+        var b = document.createElement("b");
+        b.textContent = item.titulo || "resposta";
+        var p = document.createElement("p");
+        p.textContent = item.pergunta || "";
+        corpo.appendChild(b);
+        if (item.pergunta) corpo.appendChild(p);
+        if ((item.dominios || []).length) {
+          var chips = document.createElement("small");
+          chips.textContent = item.dominios.join(" · ");
+          corpo.appendChild(chips);
+        }
+        li.appendChild(hora);
+        li.appendChild(corpo);
+        li.addEventListener("click", function () {
+          document.querySelector('[data-lente="grafo"]').click();
+          if (item.dados) window.orbeGaveta(item.dados);
+        });
+        lista.appendChild(li);
+      });
+      lenteTempo.appendChild(lista);
+    }
+
+    // artefatos: tudo o que veio com arquivo, nó ou ferramenta
+    lenteArte.textContent = "";
+    var tituloArte = document.createElement("h2");
+    tituloArte.className = "mesa-titulo";
+    tituloArte.textContent = "artefatos";
+    lenteArte.appendChild(tituloArte);
+
+    var comMidia = historico.filter(function (i) {
+      return (i.dados && i.dados.midia) || (i.estat && i.estat.midias);
+    });
+    if (!comMidia.length) {
+      var vazio2 = document.createElement("p");
+      vazio2.className = "mesa-vazio";
+      vazio2.textContent = "Nenhum artefato ainda. Quando o Jarvis trouxer vídeo, imagem, documento ou laudo, ele aparece aqui para reabrir.";
+      lenteArte.appendChild(vazio2);
+    } else {
+      var grade = document.createElement("div");
+      grade.className = "mesa-grade";
+      comMidia.forEach(function (item) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "mesa-arte";
+        var nome = String((item.dados && item.dados.midia) || "").split(/[\\/]/).pop() || "artefato";
+        var tipo = (nome.split(".").pop() || "").toLowerCase();
+        b.innerHTML = '<span class="mesa-arte-tipo"></span><b></b><small></small>';
+        b.querySelector(".mesa-arte-tipo").textContent = tipo || "arq";
+        b.querySelector("b").textContent = item.titulo || nome;
+        b.querySelector("small").textContent = (item.dominios || []).slice(0, 2).join(" · ") || horaCurtaDe(item.quando);
+        b.addEventListener("click", function () {
+          document.querySelector('[data-lente="grafo"]').click();
+          if (item.dados) window.orbeGaveta(item.dados);
+        });
+        grade.appendChild(b);
+      });
+      lenteArte.appendChild(grade);
+    }
+  }
+
+  function mostrarLente(nome) {
+    lenteAtual = nome;
+    rail.querySelectorAll("[data-lente]").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-lente") === nome);
+    });
+    lenteTempo.dataset.aberta = nome === "tempo" ? "1" : "0";
+    lenteArte.dataset.aberta = nome === "artefatos" ? "1" : "0";
+    if (nome !== "grafo") desenharLentes();
+  }
+
+  rail.querySelectorAll("[data-lente]").forEach(function (b) {
+    b.addEventListener("click", function () { mostrarLente(b.getAttribute("data-lente")); });
+  });
+
+  /* ---------------- paleta de comandos ---------------- */
+
+  function acoesDaPaleta() {
+    return [
+      { tipo: "ação", nome: "reorganizar o grafo", dica: "física", ao: function () { document.getElementById("f-sacode").click(); } },
+      { tipo: "ação", nome: "abrir a física do grafo", dica: "ajustes", ao: function () { document.getElementById("forca").click(); } },
+      { tipo: "ação", nome: "trocar o tema", dica: "claro/escuro", ao: function () { document.getElementById("btn-tema").click(); } },
+      { tipo: "ação", nome: "abrir os ajustes de voz", dica: "voz", ao: function () { document.querySelector(".ajustes-abrir").click(); } },
+      { tipo: "ação", nome: "limpar o histórico", dica: "conversas", ao: function () { document.getElementById("hist-limpar").click(); } }
+    ];
+  }
+
+  function itensDaPaleta(filtro) {
+    var t = String(filtro || "").toLowerCase().trim();
+    var itens = [];
+    C.nos.forEach(function (no, i) {
+      itens.push({
+        tipo: "domínio", nome: no.dado.nome, dica: no.dado.curto || "",
+        ao: function () { window.orbeJarvis.painelDoDominio(i); }
+      });
+    });
+    historico.slice(0, 24).forEach(function (item) {
+      itens.push({
+        tipo: "conversa", nome: item.pergunta || item.titulo || "resposta", dica: horaCurtaDe(item.quando),
+        ao: function () { if (item.dados) window.orbeGaveta(item.dados); }
+      });
+    });
+    acoesDaPaleta().forEach(function (a) { itens.push(a); });
+    if (!t) return itens.slice(0, 18);
+    return itens.filter(function (i) {
+      return (i.nome + " " + i.dica + " " + i.tipo).toLowerCase().indexOf(t) >= 0;
+    }).slice(0, 18);
+  }
+
+  var escolhaPaleta = 0, itensAtuais = [];
+
+  function desenharPaleta() {
+    itensAtuais = itensDaPaleta(paletaCampo.value);
+    escolhaPaleta = 0;
+    paletaLista.textContent = "";
+    if (!itensAtuais.length) {
+      var vazio = document.createElement("p");
+      vazio.className = "paleta-vazio";
+      vazio.textContent = "nada encontrado";
+      paletaLista.appendChild(vazio);
+      return;
+    }
+    itensAtuais.forEach(function (item, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "paleta-item" + (i === escolhaPaleta ? " on" : "");
+      b.innerHTML = "<span></span><small></small>";
+      b.querySelector("span").textContent = item.nome;
+      b.querySelector("small").textContent = item.tipo + (item.dica ? " · " + item.dica : "");
+      b.addEventListener("click", function () { usarPaleta(item); });
+      b.addEventListener("mousemove", function () { escolhaPaleta = i; marcarPaleta(); });
+      paletaLista.appendChild(b);
+    });
+  }
+
+  function marcarPaleta() {
+    var botoes = paletaLista.querySelectorAll(".paleta-item");
+    botoes.forEach(function (b, i) { b.classList.toggle("on", i === escolhaPaleta); });
+    if (botoes[escolhaPaleta]) botoes[escolhaPaleta].scrollIntoView({ block: "nearest" });
+  }
+
+  function usarPaleta(item) {
+    fecharPaleta();
+    if (item && typeof item.ao === "function") {
+      try { item.ao(); } catch (e) {}
+    }
+  }
+
+  function abrirPaleta() {
+    paleta.dataset.aberta = "1";
+    paletaCampo.value = "";
+    desenharPaleta();
+    paletaCampo.focus();
+  }
+  function fecharPaleta() {
+    paleta.dataset.aberta = "0";
+    paletaCampo.blur();
+  }
+
+  document.getElementById("mesa-paleta").addEventListener("click", abrirPaleta);
+
+  paletaCampo.addEventListener("input", desenharPaleta);
+  paletaCampo.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown") { e.preventDefault(); escolhaPaleta = Math.min(itensAtuais.length - 1, escolhaPaleta + 1); marcarPaleta(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); escolhaPaleta = Math.max(0, escolhaPaleta - 1); marcarPaleta(); }
+    else if (e.key === "Enter") { e.preventDefault(); usarPaleta(itensAtuais[escolhaPaleta]); }
+    else if (e.key === "Escape") { e.preventDefault(); fecharPaleta(); }
+  });
+
+  paleta.addEventListener("click", function (e) { if (e.target === paleta) fecharPaleta(); });
+
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      abrirPaleta();
+    }
+  });
+
+  /* ---------------- ligar e desligar a mesa ---------------- */
+
+  var botaoMesa = document.createElement("button");
+  botaoMesa.type = "button";
+  botaoMesa.className = "ferramenta";
+  botaoMesa.id = "mesa";
+  botaoMesa.title = "Mesa: rail de lentes, conversa em thread e paleta (Ctrl+K)";
+  botaoMesa.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11"/></svg><span>mesa</span>';
+  if (barra) barra.insertBefore(botaoMesa, barra.firstChild);
+
+  function aplicarMesa(on) {
+    document.body.classList.toggle("ui-mesa", !!on);
+    botaoMesa.classList.toggle("on", !!on);
+    botaoMesa.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) {
+      document.body.classList.add("layout-colunas");
+      if (window.__forcaPronta) ligarForca(true);
+      botao.classList.add("on");
+      botao.setAttribute("aria-pressed", "true");
+    }
+    mostrarLente("grafo");
+    aplicarLargura();
+    try { localStorage.setItem(CHAVE_MESA, on ? "1" : "0"); } catch (e) {}
+    window.dispatchEvent(new Event("resize"));
+    if (on) desenharLentes();
+  }
+
+  botaoMesa.addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    aplicarMesa(!document.body.classList.contains("ui-mesa"));
+  });
+
+  // desenhar o histórico também alimenta as lentes
+  var desenharHistoricoAntes = desenharHistorico;
+  desenharHistorico = function () {
+    desenharHistoricoAntes();
+    if (document.body.classList.contains("ui-mesa")) desenharLentes();
+  };
+
+  var mesaParam = new URLSearchParams(location.search).get("ui");
+  var mesaSalva = null;
+  try { mesaSalva = localStorage.getItem(CHAVE_MESA); } catch (e) {}
+  var mesaInicio = mesaParam === "mesa" ? true : (mesaParam === "grafo" ? false : mesaSalva === "1");
+  aplicarMesa(mesaInicio);
 
   window.__colunas = { historico: function () { return historico; }, largura: function () { return larguraColuna; },
     ligado: ligado, limpar: function () { historico = []; desenharHistorico(); } };
