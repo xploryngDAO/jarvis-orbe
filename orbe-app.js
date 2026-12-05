@@ -20,7 +20,15 @@
   entradaFoto.type = "file";
   entradaFoto.accept = "image/*";
   entradaFoto.setAttribute("capture", "environment");
-  entradaFoto.style.display = "none";
+  // escondido mas renderizado: no iPhone um input com display:none não abre
+  // a câmera nem a galeria quando o botão chama click()
+  entradaFoto.style.position = "fixed";
+  entradaFoto.style.left = "-9999px";
+  entradaFoto.style.top = "0";
+  entradaFoto.style.width = "1px";
+  entradaFoto.style.height = "1px";
+  entradaFoto.style.opacity = "0";
+  entradaFoto.style.pointerEvents = "none";
   if (busca) {
     busca.insertBefore(botaoFoto, campo);
     busca.appendChild(entradaFoto);
@@ -688,7 +696,12 @@
       botaoVoz.textContent = "voz on";
       perguntar(texto);
     };
-    rec.onerror = function () { botaoVoz.textContent = "voz"; };
+    rec.onerror = function (e) {
+      botaoVoz.textContent = "voz";
+      if (e && e.error === "not-allowed") {
+        avisarMicrofone("microfone negado. Libere o microfone para este site nas permissões do navegador.");
+      }
+    };
     rec.onend = function () { if (botaoVoz.textContent === "ouvindo") botaoVoz.textContent = "voz"; };
     try { rec.start(); } catch (e) { botaoVoz.textContent = "voz"; }
   }
@@ -703,10 +716,11 @@
       }).then(function (r) { return r.json(); }).then(function (d) {
         botaoVoz.textContent = "voz";
         if (d && d.texto) { perguntar(d.texto); }
-        else if (d && d.erro) { botaoVoz.title = d.erro; }
+        else if (d && d.erro) { avisarMicrofone(d.erro); }
+        else { avisarMicrofone("não entendi o áudio. Tente falar mais perto do microfone."); }
       }).catch(function () {
         botaoVoz.textContent = "voz";
-        botaoVoz.title = "Não consegui transcrever no servidor local.";
+        avisarMicrofone("não consegui transcrever no servidor.");
       });
     };
     leitor.readAsDataURL(blob);
@@ -761,6 +775,16 @@
     };
 
     try { rec.start(); } catch (e) { vivo = null; botaoVoz.textContent = "voz"; ouvirPeloServidor(); }
+  }
+
+  // o celular nega microfone calado; sem esta linha a pessoa acha que o botão morreu
+  function avisarMicrofone(texto) {
+    var linha = document.getElementById("nucleo-estado");
+    if (linha) {
+      linha.textContent = texto;
+      linha.dataset.estado = "erro";
+    }
+    if (botaoVoz) botaoVoz.title = texto;
   }
 
   function ouvirPeloServidor() {
@@ -821,9 +845,12 @@
         }
         requestAnimationFrame(laco);
       })
-      .catch(function () {
+      .catch(function (err) {
         botaoVoz.textContent = "voz";
-        botaoVoz.title = "O microfone foi negado ou não existe aqui.";
+        var motivo = err && err.name === "NotAllowedError"
+          ? "microfone negado. Libere o microfone para este site nas permissões do navegador."
+          : "não consegui abrir o microfone neste aparelho.";
+        avisarMicrofone(motivo);
       });
   }
 

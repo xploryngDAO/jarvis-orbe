@@ -7078,7 +7078,12 @@ window.HUB = {
       aplicarTema(temaAtual === "escuro" ? "claro" : "escuro", true);
     });
     var botaoVoz = document.getElementById("voz");
-    if (botaoVoz) botaoVoz.addEventListener("click", function () { ligarVoz(botaoVoz); });
+    if (botaoVoz) botaoVoz.addEventListener("click", function () {
+      // no celular a voz é da conversa; abrir o microfone aqui disputava a
+      // permissão com o reconhecedor do chat e os dois falhavam calados
+      if (toque) return;
+      ligarVoz(botaoVoz);
+    });
   })();
 
   function quadro(agora) {
