@@ -7019,6 +7019,7 @@ window.HUB = {
   };
 
   window.__cena = { scene: scene, rig: rig, core: core, nos: nos, renderer: renderer, camera: camera,
+    ponteiro: ponteiro,
     // exposto para a vista do núcleo em colunas reaproveitar a mesma nuvem
     poeira: geoPoeira, matPoeira: matPoeira,
     brilhoNucleo: brilhoNucleo, brilhoNucleo2: brilhoNucleo2 };
@@ -7702,11 +7703,19 @@ body.ui-mesa .hist-chip::before { content: "· "; opacity: 0.6; }
 body.ui-mesa .historico-vazio { font-size: 12.5px; line-height: 1.65; color: var(--ink-4); }
 
 /* ---- lentes: leitura densa, sem cartão ---- */
-body.ui-mesa .mesa-lente[data-aberta="1"] {
+body.ui-mesa .mesa-lente {
   display: block; position: fixed; left: 56px; right: var(--col); top: 52px; bottom: 0;
   z-index: 20; overflow-y: auto; padding: 24px 30px 48px;
   background: color-mix(in srgb, var(--paper) 88%, transparent);
   backdrop-filter: blur(16px);
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(10px) scale(0.998);
+  transition: opacity 220ms var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              transform 300ms var(--ease, cubic-bezier(0.22, 1, 0.36, 1)),
+              visibility 0s linear 260ms;
+}
+body.ui-mesa .mesa-lente[data-aberta="1"] {
+  opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+  transition-delay: 0s;
 }
 .mesa-titulo {
   margin: 0 0 20px; font-family: var(--mono); font-size: 9.5px; font-weight: 400;
@@ -7842,6 +7851,57 @@ body.ui-mesa .etapas-topo .mono { color: var(--ink-4); font-size: 9.5px; letter-
 body.ui-mesa .etapas-lista li { font-size: 11.5px; color: var(--ink-3); }
 body.ui-mesa .etapas-lista li.ativo { color: var(--acento-vivo); }
 
+
+/* ---- movimento e profundidade ---- */
+.mesa-rail button::before {
+  content: ""; position: absolute; left: -6px; top: 9px; bottom: 9px; width: 2px;
+  background: var(--acento-vivo); box-shadow: 0 0 10px var(--acento-vivo);
+  opacity: 0; transform: scaleY(0.4);
+  transition: opacity 180ms var(--ease, ease), transform 220ms var(--ease, ease);
+}
+body.ui-mesa .mesa-rail button.on::before { opacity: 1; transform: none; }
+
+body.ui-mesa .mesa-lente > * { animation: lente-entra 320ms var(--ease, ease) both; }
+@keyframes lente-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.mesa-paleta[data-aberta="1"] .paleta-caixa { animation: paleta-entra 190ms var(--ease, ease) both; }
+@keyframes paleta-entra {
+  from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.99); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+body.ui-mesa .hist[data-novo="1"] { animation: hist-entra 420ms var(--ease, ease) both; }
+body.ui-mesa .hist[data-novo="1"]::before { animation: ponto-entra 700ms var(--ease, ease) both; }
+@keyframes hist-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ponto-entra {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--acento-vivo) 70%, transparent); }
+  100% { box-shadow: 0 0 9px var(--acento-vivo); }
+}
+
+body.ui-mesa .historico {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 96px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 96px), transparent 100%);
+}
+
+body.ui-mesa .nucleo-vista::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 46%, transparent 38%, color-mix(in srgb, var(--paper) 88%, transparent) 96%);
+}
+
+body.ui-mesa .dock .cmd { transition: border-color 200ms var(--ease, ease); }
+body.ui-mesa .dock .cmd:focus-within { border-bottom-color: var(--acento-vivo); }
+body.ui-mesa .mesa-arte, body.ui-mesa .mesa-tempo li { transition: background-color 160ms ease, color 160ms ease; }
+body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo) 6%, var(--paper)); }
+
+@media (prefers-reduced-motion: reduce) {
+  body.ui-mesa .mesa-lente,
+  body.ui-mesa .mesa-lente > *,
+  .mesa-paleta[data-aberta="1"] .paleta-caixa,
+  body.ui-mesa .hist[data-novo="1"],
+  body.ui-mesa .hist[data-novo="1"]::before,
+  .mesa-rail button::before { animation: none !important; transition: none !important; }
+  body.ui-mesa .mesa-lente { transform: none; }
+}
 @media (max-width: 860px) {
   /* no celular a mesa vira o modo colunas já otimizado */
   body.ui-mesa .mesa-rail, body.ui-mesa .mesa-lente, body.ui-mesa .mesa-paleta { display: none !important; }
@@ -8123,7 +8183,14 @@ body.ui-mesa .etapas-lista li.ativo { color: var(--acento-vivo); }
       renderer.setViewport(v.left, Hc - v.bottom, v.width, v.height);
       camN.aspect = v.width / Math.max(24, v.height);
       camN.updateProjectionMatrix();
+      // profundidade: a nuvem deriva sozinha e segue o ponteiro de leve
       nuvemN.rotation.y += 0.0016;
+      var ponto = (window.__cena && window.__cena.ponteiro) || { x: 0, y: 0 };
+      var agora = performance.now() * 0.001;
+      camN.position.x += ((ponto.x * 0.55) - camN.position.x) * 0.04;
+      camN.position.y += ((-ponto.y * 0.4) - camN.position.y) * 0.04;
+      camN.position.z = 10 + Math.sin(agora * 0.4) * 0.25;
+      camN.lookAt(0, 0, 0);
       renderer.render(cenaN, camN);
     }
     renderer.setScissorTest(false);
@@ -8160,6 +8227,7 @@ body.ui-mesa .etapas-lista li.ativo { color: var(--acento-vivo); }
     return "#1b4fe0";
   }
 
+  var marcaDesenho = "";
   function desenharHistorico() {
     histEl.textContent = "";
     var conta = abrirHist.querySelector("b");
@@ -8187,6 +8255,12 @@ body.ui-mesa .etapas-lista li.ativo { color: var(--acento-vivo); }
       var b = document.createElement("button");
       b.type = "button";
       b.className = "hist";
+      var assinatura = String(item.quando) + "|" + String(item.pergunta || "").slice(0, 40);
+      if (assinatura !== marcaDesenho && !histEl.querySelector(".hist")) {
+        // só a conversa nova entra com movimento; o resto aparece pronto
+        b.setAttribute("data-novo", "1");
+        marcaDesenho = assinatura;
+      }
 
       var quando = document.createElement("span");
       quando.className = "hist-quando";
