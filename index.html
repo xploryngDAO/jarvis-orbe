@@ -7959,7 +7959,8 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
 
   body.mobile-enxuto { --col: 0px; }
   body.mobile-enxuto .topo { left: 0; right: 0; padding: 8px 12px; }
-  body.mobile-enxuto .topo .marca span:not(.nucleo) { display: none; }
+  body.mobile-enxuto .topo .marca .barra,
+  body.mobile-enxuto .topo .marca .fraco { display: none; }
   body.mobile-enxuto .trilha { display: none; }
 
   /* conversa: ocupa tudo, sem vidro */
@@ -8015,6 +8016,62 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
 
   /* nada de backdrop-filter no celular: é o que mais pesa */
   body.mobile-enxuto * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
+
+/* ---- bolso: a tela do celular é um instrumento, não uma lista ---- */
+@media (max-width: 860px) {
+  body.mobile-enxuto .hist-audio {
+    align-self: flex-start; appearance: none; cursor: pointer; font: inherit;
+    background: none; border: 1px solid color-mix(in srgb, var(--acento-vivo) 55%, transparent);
+    color: var(--acento-vivo); border-radius: 999px; padding: 8px 16px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+  }
+  body.mobile-enxuto .hist-audio.tocando {
+    background: color-mix(in srgb, var(--acento-vivo) 14%, transparent);
+  }
+
+  /* cabeçalho vivo: halo em CSS, sem WebGL */
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-vista {
+    display: block !important; position: relative; flex: none;
+    width: 46px; height: 46px; margin: 10px 0 0 18px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #c4b5fd, #6366f1 46%, #1b4fe0 74%, rgba(27,79,224,0) 78%);
+    box-shadow: 0 0 26px -6px rgba(99, 102, 241, 0.9);
+    animation: halo-respira 5s ease-in-out infinite;
+    overflow: visible;
+  }
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-vista::after { display: none; }
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-estado {
+    display: block !important; position: absolute; left: 74px; top: 24px;
+    margin: 0; padding: 0; font-size: 12px; color: var(--ink-3); max-width: 220px;
+  }
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-coluna {
+    padding-top: 6px; align-items: stretch;
+  }
+  body.mobile-enxuto[data-vista="conversa"] .nucleo-vista { align-self: flex-start; }
+  body.mobile-enxuto[data-vista="conversa"] .historico {
+    margin-top: 44px !important; padding: 6px 18px 132px !important; gap: 24px !important;
+  }
+
+  /* tipografia de bolso */
+  body.mobile-enxuto .hist-pergunta { font-size: 15px !important; line-height: 1.45 !important; }
+  body.mobile-enxuto .hist-resposta { font-size: 15px !important; line-height: 1.62 !important; }
+  body.mobile-enxuto .hist-quando { font-size: 11px !important; letter-spacing: 0.08em !important; }
+  body.mobile-enxuto .hist-dia { font-size: 11px !important; letter-spacing: 0.12em !important; }
+  body.mobile-enxuto .hist-chip { font-size: 11px !important; }
+  body.mobile-enxuto .hist-acao { font-size: 11px !important; padding: 6px 0 !important; }
+  body.mobile-enxuto .hist-acoes { opacity: 1 !important; gap: 16px; }
+
+  /* campo: alvo de dedo, 16 px contra o zoom do iOS */
+  body.mobile-enxuto .dock .cmd { min-height: 56px; padding: 0 6px 0 10px; gap: 8px; }
+  body.mobile-enxuto .dock .cmd input { font-size: 16px !important; }
+  body.mobile-enxuto .dock .cmd .voz,
+  body.mobile-enxuto .dock .cmd .foto { min-height: 40px; padding: 0 10px; font-size: 12px; }
+  body.mobile-enxuto .dock .cmd .lupa { display: none; }
+}
+
+@keyframes halo-respira {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 26px -6px rgba(99, 102, 241, 0.9); }
+  50% { transform: scale(1.06); box-shadow: 0 0 34px -4px rgba(139, 92, 246, 0.95); }
 }
 @media (max-width: 860px) {
   /* no celular a mesa vira o modo colunas já otimizado */
@@ -8374,10 +8431,31 @@ body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
       el.controls = true;
       el.preload = "metadata";
     } else if (["mp3", "wav", "m4a"].indexOf(ext) >= 0) {
-      el = document.createElement("audio");
-      el.className = "hist-midia";
-      el.src = src;
-      el.controls = true;
+      // player próprio: o controle nativo é branco e destoa do instrumento
+      el = document.createElement("button");
+      el.type = "button";
+      el.className = "hist-audio";
+      el.textContent = "tocar áudio";
+      var som = null;
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (!som) {
+          som = new Audio(src);
+          som.addEventListener("ended", function () {
+            el.textContent = "tocar áudio";
+            el.classList.remove("tocando");
+          });
+        }
+        if (som.paused) {
+          som.play().catch(function () {});
+          el.textContent = "pausar";
+          el.classList.add("tocando");
+        } else {
+          som.pause();
+          el.textContent = "tocar áudio";
+          el.classList.remove("tocando");
+        }
+      });
     } else if (["pdf", "html", "htm", "md", "txt", "csv"].indexOf(ext) >= 0) {
       el = document.createElement("button");
       el.type = "button";
