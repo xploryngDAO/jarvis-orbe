@@ -8050,13 +8050,17 @@ window.HUB = {
 
   /* ---------------- ligar e desligar ---------------- */
 
-  function aplicar(ligar) {
+  function aplicar(ligar, guardar) {
     document.body.classList.toggle("layout-colunas", !!ligar);
     aplicarLargura();
     if (window.__forcaPronta) ligarForca(!!ligar);
     botao.classList.toggle("on", !!ligar);
     botao.setAttribute("aria-pressed", ligar ? "true" : "false");
-    try { localStorage.setItem(CHAVE_LAYOUT, ligar ? "colunas" : "grafo"); } catch (e) {}
+    // só grava quando a pessoa escolhe: gravar na abertura congelava o padrão
+    // antigo no navegador e a estreia do desenho novo nunca acontecia
+    if (guardar !== false) {
+      try { localStorage.setItem(CHAVE_LAYOUT, ligar ? "colunas" : "grafo"); } catch (e) {}
+    }
     window.dispatchEvent(new Event("resize"));
   }
 
@@ -8071,7 +8075,7 @@ window.HUB = {
   // o desenho novo é o padrão; ?layout=grafo volta aos anéis, e a escolha fica
   // guardada no navegador
   var inicio = param === "grafo" ? false : (param === "colunas" ? true : salvo !== "grafo");
-  aplicar(inicio);
+  aplicar(inicio, false);
 
   /* ============================================================
      Grafo de força — o desenho do segundo cérebro
