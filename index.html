@@ -7024,6 +7024,7 @@ window.HUB = {
     poeira: geoPoeira, matPoeira: matPoeira,
     brilhoNucleo: brilhoNucleo, brilhoNucleo2: brilhoNucleo2 };
   window.orbeJarvis = {    processar: function (indice) { dispararProcessamento(indice); },
+    resumo: function () { resumoDoNucleo(); },
     // abrir só o painel do domínio, sem mexer na câmera: o grafo de força já
     // mostra os filhos, então não há constelação para abrir
     painelDoDominio: function (indice) {
@@ -7105,6 +7106,8 @@ window.HUB = {
       solid.scale.setScalar(pulso);
     deformarNucleo(agora, k);
       if (ouvindoAgora) energia = Math.max(energia, 0.5 + 0.22 * Math.sin(agora * 0.0075));
+      // enquanto o Jarvis pensa a nuvem pulsa por conta própria
+      if (window.orbePensando) energia = Math.max(energia, 0.34 + 0.16 * Math.sin(agora * 0.0062));
     atualizarCerebro(agora, k);
 
       gruposAnel.forEach(function (g) {
@@ -7662,7 +7665,7 @@ body.ui-mesa .nucleo-estado {
 body.ui-mesa .nucleo-estado[data-estado="trabalhando"] { color: var(--acento-vivo); }
 
 /* ---- a espinha: cada conversa é um registro ---- */
-body.ui-mesa .historico { padding: 2px 20px 104px 14px; gap: 22px; }
+body.ui-mesa .historico { padding: 2px 20px 132px 14px; gap: 22px; }
 .hist-dia {
   align-self: stretch; margin: 6px 0 0; padding-left: 14px;
   font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.2em;
@@ -7902,6 +7905,41 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
   .mesa-rail button::before { animation: none !important; transition: none !important; }
   body.ui-mesa .mesa-lente { transform: none; }
 }
+
+/* ---- thread: bloco, ações, artefato e o turno vivo ---- */
+body.ui-mesa .hist-bloco { display: flex; flex-direction: column; gap: 7px; }
+body.ui-mesa .hist-acoes {
+  display: flex; gap: 12px; padding-left: 14px;
+  opacity: 0; transition: opacity 180ms var(--ease, ease);
+}
+body.ui-mesa .hist-bloco:hover .hist-acoes,
+body.ui-mesa .hist-acoes:focus-within { opacity: 1; }
+body.ui-mesa .hist-acao {
+  appearance: none; border: 0; border-bottom: 1px solid transparent; background: none;
+  padding: 0 0 1px; cursor: pointer; font: inherit; font-size: 9.5px;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-4);
+}
+body.ui-mesa .hist-acao:hover { color: var(--ink-2); border-bottom-color: var(--linha); }
+body.ui-mesa .hist-midia {
+  display: block; width: 100%; max-width: 340px; border-radius: 4px;
+  border: 1px solid var(--hair); margin-top: 2px;
+}
+body.ui-mesa .hist-doc {
+  align-self: flex-start; appearance: none; cursor: pointer; font: inherit;
+  background: none; border: 1px solid var(--hair); border-radius: 4px;
+  padding: 7px 10px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+body.ui-mesa .hist-doc:hover { border-color: var(--hair-strong); color: var(--ink); }
+body.ui-mesa .hist-passos {
+  list-style: none; margin: 6px 0 0; padding: 0 0 0 12px;
+  border-left: 1px solid var(--linha); display: flex; flex-direction: column; gap: 4px;
+}
+body.ui-mesa .hist-passos li { font-size: 11.5px; color: var(--ink-3); }
+body.ui-mesa .hist-passos li:last-child { color: var(--acento-vivo); }
+body.ui-mesa .hist-vivo .hist::before { background: var(--acento-vivo); animation: vivo-pisca 1.4s ease-in-out infinite; }
+@keyframes vivo-pisca { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+body.ui-mesa .hist-vivo .hist-pergunta { opacity: 0.75; }
 @media (max-width: 860px) {
   /* no celular a mesa vira o modo colunas já otimizado */
   body.ui-mesa .mesa-rail, body.ui-mesa .mesa-lente, body.ui-mesa .mesa-paleta { display: none !important; }
@@ -8227,6 +8265,112 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
     return "#1b4fe0";
   }
 
+  function acaoHist(rotulo, ao) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "hist-acao";
+    b.textContent = rotulo;
+    b.addEventListener("click", function (ev) { ev.stopPropagation(); ao(b); });
+    return b;
+  }
+
+  function enderecoMesa(caminho) {
+    var c = String(caminho || "");
+    if (/^[a-zA-Z]:[\\/]/.test(c) || /^\\\\/.test(c)) return "/media?caminho=" + encodeURIComponent(c);
+    return c;
+  }
+
+  function midiaInlineMesa(caminho) {
+    var c = String(caminho || "");
+    var ext = (c.split(".").pop() || "").toLowerCase();
+    var src = enderecoMesa(c);
+    var el = null;
+    if (["png", "jpg", "jpeg", "webp", "gif"].indexOf(ext) >= 0) {
+      el = document.createElement("img");
+      el.className = "hist-midia";
+      el.alt = "";
+      el.src = src;
+      el.loading = "lazy";
+    } else if (["mp4", "webm", "mov", "m4v"].indexOf(ext) >= 0) {
+      el = document.createElement("video");
+      el.className = "hist-midia";
+      el.src = src;
+      el.controls = true;
+      el.preload = "metadata";
+    } else if (["mp3", "wav", "m4a"].indexOf(ext) >= 0) {
+      el = document.createElement("audio");
+      el.className = "hist-midia";
+      el.src = src;
+      el.controls = true;
+    } else if (["pdf", "html", "htm", "md", "txt", "csv"].indexOf(ext) >= 0) {
+      el = document.createElement("button");
+      el.type = "button";
+      el.className = "hist-doc";
+      el.textContent = "documento · " + (c.split(/[\\/]/).pop() || "");
+      el.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        if (window.orbeGaveta) window.orbeGaveta({ pergunta: "", titulo: "documento", resposta: "", midia: c });
+      });
+    }
+    return el;
+  }
+
+  /* ---- conversa viva: o turno aparece enquanto acontece ---- */
+  var blocoVivo = null;
+
+  function abrirVivo() {
+    if (blocoVivo || !document.body.classList.contains("ui-mesa")) return;
+    var balao = document.querySelector(".conversa");
+    var pergunta = balao && balao.querySelector(".conversa-pergunta")
+      ? balao.querySelector(".conversa-pergunta").textContent : "";
+    blocoVivo = document.createElement("div");
+    blocoVivo.className = "hist-bloco hist-vivo";
+    blocoVivo.innerHTML = '<div class="hist"><span class="hist-quando">agora</span>' +
+      '<p class="hist-pergunta"></p><ul class="hist-passos"></ul></div>';
+    blocoVivo.querySelector(".hist-pergunta").textContent = pergunta;
+    histEl.appendChild(blocoVivo);
+    histEl.scrollTop = histEl.scrollHeight;
+  }
+
+  function fecharVivo() {
+    if (!blocoVivo) return;
+    blocoVivo.remove();
+    blocoVivo = null;
+  }
+
+  var etapasOriginais = window.orbeEtapas;
+  var etapaOriginal = window.orbeEtapa;
+
+  window.orbeEtapas = function (passos, rotulo) {
+    if (typeof etapasOriginais === "function") etapasOriginais(passos, rotulo);
+    var primeiro = passos && passos.length ? String(passos[0].t || passos[0].texto || "") : "";
+    if (primeiro.indexOf("pergunta") >= 0) { fecharVivo(); abrirVivo(); }
+  };
+
+  window.orbeEtapa = function (texto) {
+    if (typeof etapaOriginal === "function") etapaOriginal(texto);
+    if (!blocoVivo) return;
+    var lista = blocoVivo.querySelector(".hist-passos");
+    var li = document.createElement("li");
+    li.textContent = texto;
+    lista.appendChild(li);
+    histEl.scrollTop = histEl.scrollHeight;
+  };
+
+  // o grafo lembra: os domínios da última resposta ficam maiores até a próxima
+  function marcarDominiosDaResposta(dados) {
+    if (!window.__forca || !window.__forca.nodos().length) return;
+    var nosForca = window.__forca.nodos();
+    nosForca.forEach(function (n) { n.marcado = false; });
+    (dados.dominios || []).forEach(function (nome) {
+      var i = window.orbeJarvis && window.orbeJarvis.indiceDoDominio
+        ? window.orbeJarvis.indiceDoDominio(nome) : -1;
+      if (i >= 0 && indiceDominio[i] !== undefined && nosForca[indiceDominio[i]]) {
+        nosForca[indiceDominio[i]].marcado = true;
+      }
+    });
+  }
+
   var marcaDesenho = "";
   function desenharHistorico() {
     histEl.textContent = "";
@@ -8303,7 +8447,34 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
       b.addEventListener("click", function () {
         if (item.dados && window.orbeGaveta) window.orbeGaveta(item.dados);
       });
-      histEl.appendChild(b);
+
+      // cada conversa ganha ações e, quando existe, o artefato aqui mesmo
+      var bloco = document.createElement("div");
+      bloco.className = "hist-bloco";
+      bloco.appendChild(b);
+
+      var acoes = document.createElement("div");
+      acoes.className = "hist-acoes";
+      acoes.appendChild(acaoHist("copiar", function (btn) {
+        var texto = (item.dados && item.dados.resposta) || item.resposta || "";
+        try {
+          navigator.clipboard.writeText(texto);
+          btn.textContent = "copiado";
+          setTimeout(function () { btn.textContent = "copiar"; }, 1600);
+        } catch (e) {}
+      }));
+      acoes.appendChild(acaoHist("ouvir", function () {
+        if (window.orbeFalar) window.orbeFalar((item.dados && item.dados.resposta) || item.resposta || "");
+      }));
+      acoes.appendChild(acaoHist("abrir", function () {
+        if (item.dados && window.orbeGaveta) window.orbeGaveta(item.dados);
+      }));
+      bloco.appendChild(acoes);
+
+      var artefato = item.dados && item.dados.midia ? midiaInlineMesa(item.dados.midia) : null;
+      if (artefato) bloco.appendChild(artefato);
+
+      histEl.appendChild(bloco);
     });
   }
 
@@ -8325,6 +8496,8 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
     var ultimo = historico[0];
     if (ultimo && ultimo.pergunta === item.pergunta && ultimo.resposta === item.resposta &&
         Date.now() - new Date(ultimo.quando).getTime() < 5000) return;
+    fecharVivo();
+    marcarDominiosDaResposta(dados);
     historico.unshift(item);
     historico = historico.slice(0, 50);
     gravarHistorico(historico);
@@ -8367,6 +8540,7 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
   function atualizarEstado() {
     if (!balao) return;
     var classe = balao.className || "";
+    window.orbePensando = classe.indexOf("pensando") >= 0;
     if (classe.indexOf("pensando") >= 0) {
       var passos = listaEtapas ? listaEtapas.querySelectorAll("li") : [];
       var passo = passos.length ? passos[passos.length - 1].textContent.trim() : "consultando os domínios";
@@ -8544,7 +8718,9 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
         tipo: "dominio", dono: i, k: -1, nome: no.dado.nome,
         pos: new THREE.Vector3(Math.cos(ang) * raioInicial, Math.sin(i * 1.9) * 0.9, Math.sin(ang) * raioInicial * cfgF.profundidade),
         vel: new THREE.Vector3(), ac: new THREE.Vector3(),
-        raio: 0.13, mesh: null
+        // o nó cresce com a atividade real do domínio (nuvem = itens na coleção)
+        raio: 0.10 + 0.07 * Math.min(1, Math.log10(1 + (no.dado.nuvem || (no.dado.filhos || []).length)) / 3),
+        marcado: false, mesh: null
       });
 
       (no.dado.filhos || []).slice(0, 8).forEach(function (f, k) {
@@ -8704,7 +8880,7 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
     for (i = 0; i < nodosF.length; i++) {
       var no = nodosF[i];
       no.mesh.position.copy(no.pos);
-      no.mesh.scale.setScalar((no.tipo === "dominio" ? 0.17 : 0.075) * cfgF.tamanho * (no === focoF ? 1.9 : 1));
+      no.mesh.scale.setScalar((no.tipo === "dominio" ? (no.raio || 0.17) : 0.075) * cfgF.tamanho * (no === focoF ? 1.9 : 1) * (no.marcado ? 1.4 : 1));
     }
   }
 
@@ -8887,6 +9063,8 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
     var quer = !!estado && layoutAtivo();
     if (quer && !nodosF.length) montarForca();
     grupoForca.visible = quer;
+    // o grafo lembra a última resposta assim que aparece
+    if (quer && historico.length && historico[0].dados) marcarDominiosDaResposta(historico[0].dados);
     // no celular o grafo precisa ocupar a largura toda
     grupoForca.scale.setScalar(window.innerWidth >= 861 ? 0.7 : 0.92);
     window.__forcaLigada = quer;
@@ -9060,9 +9238,53 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
     if (nome !== "grafo") desenharLentes();
   }
 
+  // quarta lente: a tabela do hub, que antes vivia no topo como "Painel"
+  var botaoTabela = document.createElement("button");
+  botaoTabela.type = "button";
+  botaoTabela.setAttribute("data-lente", "tabela");
+  botaoTabela.title = "Tabela do hub";
+  botaoTabela.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg><span>tabela</span>';
+  rail.insertBefore(botaoTabela, document.getElementById("mesa-paleta"));
+
   rail.querySelectorAll("[data-lente]").forEach(function (b) {
-    b.addEventListener("click", function () { mostrarLente(b.getAttribute("data-lente")); });
+    b.addEventListener("click", function () {
+      var nome = b.getAttribute("data-lente");
+      if (nome === "tabela") {
+        var modo = document.querySelector('.modo[data-modo="painel"]');
+        if (modo) modo.click();
+        rail.querySelectorAll("[data-lente]").forEach(function (x) {
+          x.classList.toggle("on", x === botaoTabela);
+        });
+        return;
+      }
+      var orbe = document.querySelector('.modo[data-modo="orbe"]');
+      if (orbe && document.body.classList.contains("modo-painel")) orbe.click();
+      mostrarLente(nome);
+    });
   });
+
+  // atalhos: 1 grafo, 2 tempo, 3 arte, 4 tabela; Esc volta ao grafo
+  document.addEventListener("keydown", function (e) {
+    if (!document.body.classList.contains("ui-mesa")) return;
+    var alvo = e.target;
+    if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable)) return;
+    var mapa = { "1": "grafo", "2": "tempo", "3": "artefatos", "4": "tabela" };
+    if (mapa[e.key]) {
+      e.preventDefault();
+      var b = rail.querySelector('[data-lente="' + mapa[e.key] + '"]');
+      if (b) b.click();
+    } else if (e.key === "Escape" && paleta.dataset.aberta !== "1") {
+      var g = rail.querySelector('[data-lente="grafo"]');
+      if (g) g.click();
+    }
+  });
+
+  // a nuvem é botão: clique abre o resumo do núcleo
+  document.getElementById("nucleo-vista").addEventListener("click", function () {
+    if (window.orbeJarvis && window.orbeJarvis.resumo) window.orbeJarvis.resumo();
+  });
+  document.getElementById("nucleo-vista").style.cursor = "pointer";
 
   /* ---------------- paleta de comandos ---------------- */
 
@@ -9221,7 +9443,11 @@ body.ui-mesa .mesa-arte:hover { background: color-mix(in srgb, var(--acento-vivo
     aplicarLargura();
     try { localStorage.setItem(CHAVE_MESA, on ? "1" : "0"); } catch (e) {}
     window.dispatchEvent(new Event("resize"));
-    if (on) desenharLentes();
+    if (on) {
+      desenharLentes();
+      // ao abrir a mesa, o grafo já lembra a última resposta
+      if (historico[0] && historico[0].dados) marcarDominiosDaResposta(historico[0].dados);
+    }
   }
 
   botaoMesa.addEventListener("click", function (ev) {

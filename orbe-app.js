@@ -122,6 +122,7 @@
   // nome antigo, usado pela interrupção por voz e pelos ajustes
   var pararFala = cortarVoz;
   window.orbePararFala = cortarVoz;
+  window.orbeFalar = function (texto) { falar(texto); };
   window.orbePedidoAtual = function () { return ultimoPedido; };
 
   function falarNoNavegador(texto, epoca) {
