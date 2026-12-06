@@ -1,7 +1,11 @@
-# Jarvis — orbe 3D
+# Jarvis — orbe 3D (endereço antigo)
 
-Página estática do orbe do Jarvis: grafo de força por relações, núcleo com histórico de conversas e artefatos.
+Este repositório não tem mais página própria. O `index.html` aqui é só um
+redirecionamento para o endereço atual:
 
-A conversa de verdade roda no servidor local do Jarvis (127.0.0.1:8765); esta página mostra a cena, o grafo e o painel.
+## → https://xploryngdao.github.io/jarvis-orbe-vivo/
 
-Gerada por `empacotar-orbe.py` a partir de `orbe-vivo/`.
+O orbe, o servidor local e a documentação vivem juntos em
+[`xploryngDAO/jarvis-orbe-vivo`](https://github.com/xploryngDAO/jarvis-orbe-vivo).
+O código deste repositório foi removido para não existirem duas cópias — o
+histórico continua no Git se algum dia for preciso consultar.
