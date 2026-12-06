@@ -698,7 +698,7 @@
     }
     // o servidor já grava um parcial na hora: a primeira leitura é cedo,
     // e depois entra no ritmo de 1,5 s
-    var atraso = tentativas === 0 ? 350 : 1500;
+    var atraso = tentativas === 0 ? 350 : 900;   // parcial mais frequente: a fala acompanha o texto
     setTimeout(function () {
       fetch("/api/resposta?id=" + encodeURIComponent(id))
         .then(function (r) { return r.json(); })
