@@ -168,6 +168,9 @@
     audioAtual = null;
     audioEtapa = null;
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    pararFluxo();
+    pararParcial();
+    reiniciarParcial();
   }
 
   // nome antigo, usado pela interrupção por voz e pelos ajustes
@@ -175,6 +178,267 @@
   window.orbePararFala = cortarVoz;
   window.orbeFalar = function (texto) { falar(texto); };
   window.orbePedidoAtual = function () { return ultimoPedido; };
+
+  /* ---- fala em partes: o som começa no primeiro bloco, não no fim ---- */
+
+  var ctxAudio = null;
+  var fluxoAudio = null;   // { ctx, fontes[], proximo, ativo, fechado, blocos }
+
+  function ctxSom() {
+    if (!window.AudioContext && !window.webkitAudioContext) return null;
+    if (!ctxAudio) {
+      try { ctxAudio = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { return null; }
+    }
+    if (ctxAudio.state === "suspended") { try { ctxAudio.resume(); } catch (e) {} }
+    return ctxAudio;
+  }
+
+  function pararFluxo() {
+    if (!fluxoAudio) return;
+    fluxoAudio.ativo = false;
+    var f = fluxoAudio.fontes;
+    for (var i = 0; i < f.length; i++) { try { f[i].stop(); } catch (e) {} }
+    fluxoAudio = null;
+  }
+
+  /* ---- fala do parcial: fala enquanto o Jarvis ainda escreve ----
+     O parcial chega como texto que cresce. Falamos só o trecho novo, cortado
+     em fim de frase, e o que já foi dito não se repete: a resposta final fala
+     apenas a sobra. Assim o som começa cedo sem dizer nada duas vezes. */
+  var parcialFalado = "";
+  var parcialFila = [];
+  var parcialTocando = false;
+  var parcialProximo = 0;      // instante (relógio do ctx) do próximo bloco
+  var parcialFontes = [];
+  var parcialAgenda = null;
+
+  function falarParcialLigado() {
+    if (motorVoz() === "navegador") return false;       // o navegador não faz fluxo
+    if (!narrarAtivo()) return false;
+    var ctx = ctxSom();
+    if (!ctx || ctx.state !== "running") return false;  // sem gesto não há som
+    return true;
+  }
+
+  function reiniciarParcial() {
+    parcialFalado = "";
+    parcialFila.length = 0;
+    parcialTocando = false;
+    parcialProximo = 0;
+  }
+
+  function pararParcial() {
+    parcialFila.length = 0;
+    parcialTocando = false;
+    parcialProximo = 0;
+    if (parcialAgenda) { clearTimeout(parcialAgenda); parcialAgenda = null; }
+    for (var i = 0; i < parcialFontes.length; i++) {
+      try { parcialFontes[i].stop(); } catch (e) {}
+    }
+    parcialFontes = [];
+  }
+
+  // recorta do parcial só o que ainda não foi falado
+  function recorteParcial(parcial, definitivo) {
+    var p = String(parcial || "");
+    if (!p) return "";
+    if (p.indexOf(parcialFalado) !== 0) {   // o agente reescreveu o começo
+      parcialFalado = "";
+      parcialFila.length = 0;
+      pararParcial();
+    }
+    var novo = p.slice(parcialFalado.length);
+    if (!novo.trim()) return "";
+    var corte = novo.length;
+    if (!definitivo) {
+      var frase = novo.match(/[\s\S]*[.!?…][\s"')\]»]*\s/);   // até a última frase fechada
+      if (frase) {
+        corte = frase[0].length;
+      } else {
+        // sem ponto ainda: só vale a pena falar depois de uma vírgula e de
+        // texto suficiente, senão sai palavra cortada
+        var virgula = novo.lastIndexOf(", ");
+        if (novo.length < 70 || virgula < 20) return "";
+        corte = virgula + 2;
+      }
+    }
+    var pedaco = novo.slice(0, corte).trim();
+    parcialFalado = p.slice(0, parcialFalado.length + corte);
+    return pedaco;
+  }
+
+  function ditadoParcial(parcial) {
+    if (!falarParcialLigado()) { return; }
+    var pedaco = recorteParcial(parcial, false);
+    if (!pedaco) return;
+    var limpo = respirar(paraFalaTexto(pedaco));
+    if (!limpo || limpo.split(/\s+/).length < 2) return;
+    parcialFila.push(limpo.slice(0, 400));
+    bombearParcial();
+  }
+
+  function bombearParcial() {
+    if (parcialTocando || !parcialFila.length) return;
+    var ctx = ctxSom();
+    if (!ctx || ctx.state !== "running") { parcialFila.length = 0; return; }
+    // no máximo 3 s de som agendado à frente: se a resposta chegar, a espera é curta
+    if (parcialProximo > ctx.currentTime + 3) {
+      if (parcialAgenda) return;
+      parcialAgenda = setTimeout(function () { parcialAgenda = null; bombearParcial(); }, 600);
+      return;
+    }
+    if (!(window.fetch && window.TextDecoder && window.ReadableStream)) { parcialFila.length = 0; return; }
+    parcialTocando = true;
+    var trecho = parcialFila.shift();
+    var epoca = vozEpoca;
+    var url = "/api/falar-fluxo?texto=" + encodeURIComponent(trecho) + "&voz=" + vozEscolhida();
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("sem fluxo");
+      var leitor = r.body && r.body.getReader ? r.body.getReader() : null;
+      if (!leitor) throw new Error("sem fluxo");
+      var dec = new TextDecoder();
+      var resto = "";
+      function passo() {
+        return leitor.read().then(function (x) {
+          if (x.done || epoca !== vozEpoca) return;
+          resto += dec.decode(x.value, { stream: true });
+          var linhas = resto.split("\n");
+          resto = linhas.pop();
+          for (var i = 0; i < linhas.length; i++) {
+            if (!linhas[i].trim()) continue;
+            var obj;
+            try { obj = JSON.parse(linhas[i]); } catch (e) { continue; }
+            if (obj.fim || obj.erro || !obj.pcm) continue;
+            var buf = pcmParaBuffer(ctx, obj.pcm, obj.taxa || 22050);
+            var fonte = ctx.createBufferSource();
+            fonte.buffer = buf;
+            fonte.connect(ctx.destination);
+            var inicio = Math.max(ctx.currentTime + 0.06, parcialProximo);
+            fonte.start(inicio);
+            parcialProximo = inicio + buf.duration;
+            parcialFontes.push(fonte);
+          }
+          return passo();
+        });
+      }
+      return passo();
+    }).catch(function () {
+      // sem áudio do parcial: o texto continua chegando na tela
+    }).then(function () {
+      parcialTocando = false;
+      bombearParcial();
+    });
+  }
+
+  // tira do texto final o que o parcial já falou
+  function sobraNaoFalada(bruto) {
+    if (!parcialFalado) return String(bruto || "");
+    var a = parcialFalado.replace(/\s+/g, " ").trim();
+    var b = String(bruto || "").replace(/\s+/g, " ").trim();
+    var i = 0, limite = Math.min(a.length, b.length);
+    while (i < limite && a.charAt(i) === b.charAt(i)) i++;
+    while (i > 0 && i < b.length && b.charAt(i) !== " ") i--;   // não corta palavra
+    return b.slice(i).trim();
+  }
+
+  // PCM 16 bits mono little-endian em base64 vira buffer de som
+  function pcmParaBuffer(ctx, b64, taxa) {
+    var bruto = atob(b64);
+    var n = bruto.length >> 1;
+    var buf = ctx.createBuffer(1, n, taxa);
+    var canal = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) {
+      var v = (bruto.charCodeAt(2 * i + 1) << 8) | bruto.charCodeAt(2 * i);
+      if (v >= 0x8000) v -= 0x10000;
+      canal[i] = v / 32768;
+    }
+    return buf;
+  }
+
+  function falarFluxo(texto, taxa, epoca) {
+    var ctx = ctxSom();
+    var leitorOk = window.fetch && window.TextDecoder && window.ReadableStream;
+    if (!ctx || !leitorOk) { falarArquivoInteiro(texto, taxa, epoca); return; }
+    // O som só toca com o contexto de áudio acordado. Sem gesto do usuário ele
+    // dorme e nada soaria nunca: nesse caso volta ao caminho antigo em vez de
+    // ficar mudo.
+    if (ctx.state !== "running") {
+      var decidido = false;
+      var decidir = function (pode) {
+        if (decidido) return;
+        decidido = true;
+        if (!pode) { pararFluxo(); falarArquivoInteiro(texto, taxa, epoca); return; }
+        iniciar();
+      };
+      try {
+        ctx.resume().then(function () { decidir(ctx.state === "running"); },
+                          function () { decidir(false); });
+      } catch (e) { decidir(false); }
+      setTimeout(function () { decidir(ctx.state === "running"); }, 700);
+    } else {
+      iniciar();
+    }
+
+    function iniciar() {
+    var estado = { ctx: ctx, fontes: [], proximo: 0, ativo: true, fechado: false, blocos: 0 };
+    fluxoAudio = estado;
+    var url = "/api/falar-fluxo?texto=" + encodeURIComponent(texto.slice(0, 1200)) +
+              "&voz=" + vozEscolhida();
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("sem fluxo");
+      var leitor = r.body && r.body.getReader ? r.body.getReader() : null;
+      if (!leitor) throw new Error("sem fluxo");
+      var dec = new TextDecoder();
+      var resto = "";
+
+      function tocar(linha) {
+        var obj = JSON.parse(linha);
+        if (obj.fim) { estado.fechado = true; fecharSeVazio(); return; }
+        if (obj.erro) throw new Error(obj.erro);
+        var buf = pcmParaBuffer(ctx, obj.pcm, obj.taxa || 22050);
+        var fonte = ctx.createBufferSource();
+        fonte.buffer = buf;
+        fonte.playbackRate.value = taxa || 1;
+        fonte.connect(ctx.destination);
+        var inicio = Math.max(ctx.currentTime + 0.05, estado.proximo);
+        fonte.start(inicio);
+        estado.proximo = inicio + buf.duration / (taxa || 1);
+        estado.blocos++;
+        estado.fontes.push(fonte);
+        fonte.onended = function () {
+          if (!estado.ativo || epoca !== vozEpoca) return;
+          if (estado.fechado && fonte === estado.fontes[estado.fontes.length - 1]) {
+            terminarResposta(epoca);
+          }
+        };
+      }
+
+      function fecharSeVazio() {
+        if (!estado.blocos && estado.ativo) terminarResposta(epoca);
+      }
+
+      function passo() {
+        return leitor.read().then(function (r) {
+          if (!estado.ativo || epoca !== vozEpoca) return;
+          if (r.done) { estado.fechado = true; fecharSeVazio(); return; }
+          resto += dec.decode(r.value, { stream: true });
+          var partes = resto.split("\n");
+          resto = partes.pop();
+          for (var i = 0; i < partes.length; i++) {
+            if (partes[i].trim()) tocar(partes[i]);
+          }
+          return passo();
+        });
+      }
+      return passo();
+    }).catch(function () {
+      if (epoca !== vozEpoca) return;
+      pararFluxo();
+      falarArquivoInteiro(texto, taxa, epoca);   // fluxo falhou: cai na fala inteira
+    });
+    }
+  }
 
   function falarNoNavegador(texto, epoca, taxa) {
     if (!("speechSynthesis" in window) || !texto) { terminarResposta(epoca); return; }
@@ -199,7 +463,14 @@
 
   function falar(texto) {
     if (!texto) return;
-    texto = respirar(paraFalaTexto(texto));
+    // o que o parcial já falou não se repete: a resposta fala só a sobra
+    texto = respirar(paraFalaTexto(sobraNaoFalada(texto)));
+    if (!texto) {                       // já foi tudo dito durante o trabalho
+      pararParcial();
+      window.orbeFalando = false;
+      vozDaResposta = false;
+      return;
+    }
     var taxa = taxaFala();
     // a narração em curso termina primeiro: a resposta não atropela a etapa
     var etapaTocando = !!(audioEtapa && !audioEtapa.paused && !audioEtapa.ended);
@@ -227,6 +498,19 @@
   }
 
   function falarAgora(texto, taxa) {
+    // o som do parcial que já está na fila do áudio toca até o fim antes da
+    // resposta: espera no máximo aqueles 3 s agendados, nunca um minuto
+    var ctx = ctxSom();
+    var espera = ctx ? Math.max(0, parcialProximo - ctx.currentTime) : 0;
+    parcialFila.length = 0;
+    if (espera > 0.15) {
+      setTimeout(function () { falarAgoraDeFato(texto, taxa); }, Math.min(3000, espera * 1000) + 80);
+      return;
+    }
+    falarAgoraDeFato(texto, taxa);
+  }
+
+  function falarAgoraDeFato(texto, taxa) {
     cortarVoz();
     narracaoFechada = true;
     vozEpoca++;
@@ -236,6 +520,14 @@
     window.orbeFalando = true;
     var motor = motorVoz();
     if (motor === "navegador") { falarNoNavegador(texto, epoca, taxa); return; }
+    // voz local: fala em partes, o som começa no primeiro bloco
+    if (motor !== "nuvem") { falarFluxo(texto, taxa, epoca); return; }
+    falarArquivoInteiro(texto, taxa, epoca);
+  }
+
+  // caminho antigo e rede de segurança: a fala inteira num arquivo só
+  function falarArquivoInteiro(texto, taxa, epoca) {
+    var motor = motorVoz();
     var url = "/api/falar?texto=" + encodeURIComponent(texto.slice(0, 1200)) +
               "&motor=" + motor + "&v=" + (taxa || velocidade()) + "&voz=" + vozEscolhida();
     fetch(url).then(function (r) {
@@ -394,6 +686,8 @@
   function esperar(id, tentativas) {
     if (!tentativas) {
       progressoLido = 0;
+      ultimoParcial = "";
+      reiniciarParcial();          // pedido novo: a fala do parcial recomeça
       var relogioProgresso = setInterval(function () {
         if (!document.querySelector(".conversa.pensando")) {
           clearInterval(relogioProgresso);
@@ -426,6 +720,7 @@
             if (parcial !== ultimoParcial) {
               ultimoParcial = parcial;
               elResposta.textContent = parcial;
+              ditadoParcial(parcial);   // fala enquanto o texto ainda cresce
               if (window.orbeParcial) { try { window.orbeParcial(parcial); } catch (e) {} }
             }
             esperar(id, tentativas + 1);
